@@ -201,6 +201,26 @@
   .un-list { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
   .un-list label { display: flex !important; gap: 8px; align-items: center; padding: 4px 6px; border-bottom: 1px dashed var(--line); cursor: pointer; }
   .un-list label small { margin-inline-start: auto; }
+  .br-kpiwrap { margin: 12px 0; }
+  .kpis.br-row { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .kpis.br-row .kpi { padding: 10px 10px; }
+  .kpis.br-row .kpi .l { font-size: .76rem; min-height: 2.1em; }
+  .kpis.br-row .kpi .v { font-size: 1.12rem; }
+  .kpis.br-row .kpi.up .v { color: var(--green); } .kpis.br-row .kpi.down .v { color: var(--red); }
+  .kpis.br-row .kpi.main .v { color: inherit; }
+  @media (max-width: 1000px) { .kpis.br-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .kpis.br-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi.main.soft { background: linear-gradient(135deg, #2f6f86, #4f9aa8); }
+  table.ptbl tr.pgrp td { background: var(--foam, #e3f0f5); color: var(--navy); font-weight: 800; cursor: pointer; padding: 9px 10px; border-top: 2px solid var(--line); }
+  table.ptbl tr.pgrp:hover td { filter: brightness(.97); }
+  table.ptbl .pg-arrow { display: inline-block; width: 1em; } table.ptbl .pg-off { color: var(--red); font-size: .8rem; margin-inline-start: 8px; }
+  :root[data-theme="dark"] table.ptbl tr.pgrp td { color: #9fd6e2; }
+  .co-list { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow: auto; }
+  .co-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: grab; }
+  .co-item.drag { opacity: .45; } .co-item.over { border-color: var(--navy); box-shadow: 0 0 0 2px rgba(18,80,109,.15); }
+  .co-n { width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 800; }
+  .co-name { flex: 1; font-weight: 700; } .co-cnt { color: var(--muted); font-size: .82rem; }
+  .pe-size { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; margin-bottom: 6px; } .pe-size.del input { text-decoration: line-through; opacity: .5; }
   .pm-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; padding: 10px 16px 14px; }
   .pm-items label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; padding: 4px 0; cursor: pointer; }
   .pm-items label.sec { color: var(--blue); }
@@ -357,13 +377,14 @@
   <section class="view" id="v-products"><main>
     <div class="card">
       <h2>🍽 الأصناف والأسعار <span class="tag" id="prodCount"></span></h2>
-      <p class="note">عدّل السعر أو الاسم أو أوقف الصنف ثم اضغط <b>حفظ التغييرات</b> — يصل التعديل لبرنامج الكاشير خلال ثوانٍ (وإن كان الإنترنت مقطوعاً في المطعم يُطبق عند عودته).</p>
+      <p class="note">الأصناف مقسّمة حسب المجموعات بالترتيب الذي تختاره من «⇅ ترتيب المجموعات» (اضغط اسم المجموعة لطيّها). «✎ تعديل» يفتح كل بيانات الصنف: المجموعة، التكلفة، البيع بالكيلو، الترتيب والأحجام. عدّل السعر أو الاسم أو أوقف الصنف ثم اضغط <b>حفظ التغييرات</b> — يصل التعديل لبرنامج الكاشير خلال ثوانٍ (وإن كان الإنترنت مقطوعاً في المطعم يُطبق عند عودته).</p>
       <div class="toolbar">
         <select id="pCat"></select>
         <input type="search" id="pSearch" placeholder="🔍 بحث عن صنف">
         <button class="btn sm green" id="pSave">💾 حفظ التغييرات <span id="pChanged"></span></button>
         <button class="btn sm" id="pBulk">٪ تغيير جماعي للأسعار</button>
         <button class="btn sm ghost" id="pNew">➕ صنف جديد</button>
+        <button class="btn sm ghost" id="pOrder" title="رتّب المجموعات كما تحب">⇅ ترتيب المجموعات</button>
       </div>
       <div class="scroll" style="max-height:none" id="tblProducts"></div>
     </div>
@@ -560,7 +581,7 @@
       </div>
       <p class="note" style="margin:6px 0 0">اضغط Enter بعد المبلغ لسطر جديد. اضغط 📎 أمام الحركة لإرفاق صورة فاتورتها — تُضغط تلقائياً (حوالي 200 كيلوبايت).</p>
     </div>
-    <div class="kpis" id="brKpis"></div>
+    <div class="br-kpiwrap" id="brKpis"></div>
     <div class="card">
       <h2><span id="brListTitle">📒 الحركات</span> <span class="tag" id="brCount"></span></h2>
       <div class="toolbar">
@@ -593,7 +614,7 @@
     <span style="flex:1"></span><button class="btn sm ghost" id="brrUnify" title="توحيد الكلمات المكتوبة بأكثر من شكل">🔤 توحيد الكتابة</button><button class="btn sm ghost" id="brrExport">📥 تصدير</button><button class="btn sm ghost" id="brrReload">⟳</button>
   </div>
   <main>
-    <div class="kpis" id="brrKpis"></div>
+    <div class="br-kpiwrap" id="brrKpis"></div>
     <div class="grid">
       <div class="card"><h2 id="brrH1">المصروفات والمبيعات النقدية حسب اليوم</h2><div class="chart"><canvas id="brrChDays"></canvas></div></div>
       <div class="card"><h2 id="brrH2">المصروفات حسب القسم</h2><div class="chart"><canvas id="brrChCats"></canvas></div></div>
@@ -996,10 +1017,11 @@ let period = "today", charts = {}, refreshTimer = null;
 // ----- الوضع الليلي -----
 try { const t = localStorage.getItem("gs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 $("theme").onclick = () => {
-  const dark = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() === "#0f1722";
-  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
   try { localStorage.setItem("gs-theme", document.documentElement.dataset.theme); } catch (e) {}
-  load();
+  if (typeof Chart !== "undefined") Object.values(Chart.instances || {}).forEach(c => { try { c.update("none"); } catch (e) {} });
+  if (view === "reports") load();
 };
 
 // ----- التواريخ (توقيت الرياض) -----
@@ -1517,32 +1539,136 @@ async function loadProducts() {
   $("tblProducts").innerHTML = '<div class="empty">جاري التحميل…</div>';
   try { await loadCatalog(); } catch (e) { $("tblProducts").innerHTML = '<div class="empty">⚠ شغّل ملف SQL رقم 03 في Supabase ثم انتظر مزامنة البرنامج</div>'; return; }
   const sel = $("pCat"), keep = sel.value;
-  sel.innerHTML = '<option value="">كل المجموعات</option>' + catalog.cats.map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("");
-  sel.value = keep;
   renderProducts();
 }
+// ---------- ترتيب المجموعات (حسب رغبة المدير) + تعديل بيانات الصنف
+function catOrderIds() { try { return JSON.parse(localStorage.getItem("gs-catorder") || "[]"); } catch (e) { return []; } }
+function sortedCats() {
+  if (!catalog) return [];
+  const ord = catOrderIds(), pos = id => { const i = ord.indexOf(id); return i < 0 ? 1e6 + 0 : i; };
+  return [...catalog.cats].sort((a, b) => pos(a.category_id) - pos(b.category_id) || (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name), "ar"));
+}
+let pCollapsed = new Set();
 function renderProducts() {
   if (!catalog) return;
-  const cat = $("pCat").value, q = $("pSearch").value.trim().toLowerCase();
-  const list = catalog.prods.filter(p => (!cat || String(p.category_id) === cat) && (!q || (p.name_ar || "").toLowerCase().includes(q) || (p.name_en || "").toLowerCase().includes(q)));
-  $("prodCount").textContent = list.length + " صنف";
-  if (!list.length) { $("tblProducts").innerHTML = '<div class="empty">لا توجد أصناف (تظهر بعد أول مزامنة من البرنامج)</div>'; return; }
-  const catName = id => (catalog.cats.find(c => c.category_id === id) || {}).name || "";
-  let h = '<table><tr><th>الصنف</th><th class="hm">بالإنجليزية</th><th class="hm">المجموعة</th><th>السعر</th><th>متاح</th></tr>';
-  for (const p of list) {
-    h += `<tr class="${p.is_active ? "" : "off"}" data-p="${p.product_id}">
-      <td><input class="txt" data-f="name_ar" value="${esc(p.name_ar)}" data-o="${esc(p.name_ar)}"></td>
-      <td class="hm"><input class="txt" data-f="name_en" value="${esc(p.name_en || "")}" data-o="${esc(p.name_en || "")}" dir="ltr"></td>
-      <td class="hm">${esc(catName(p.category_id))}${p.is_weighted ? ' <span class="tag">⚖ بالكيلو</span>' : ""}</td>
-      <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(p.price)}" data-o="${Number(p.price)}"></td>
-      <td><label class="switch"><input type="checkbox" data-f="is_active" ${p.is_active ? "checked" : ""} data-o="${p.is_active ? 1 : 0}"><span></span></label></td></tr>`;
-    for (const s of catalog.sizes.filter(s => s.product_id === p.product_id))
-      h += `<tr class="size" data-s="${p.product_id}" data-n="${esc(s.size_name)}"><td>↳ ${esc(s.size_name)}</td><td class="hm"></td><td class="hm"></td>
-        <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(s.price)}" data-o="${Number(s.price)}"></td><td></td></tr>`;
+  const sel = $("pCat"), keep = sel.value;
+  sel.innerHTML = '<option value="">كل المجموعات</option>' + sortedCats().map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("");
+  sel.value = keep;
+  const cat = sel.value, q = $("pSearch").value.trim().toLowerCase();
+  const match = p => (!cat || String(p.category_id) === cat) && (!q || (p.name_ar || "").toLowerCase().includes(q) || (p.name_en || "").toLowerCase().includes(q));
+  const groups = sortedCats().map(c => ({ c, items: catalog.prods.filter(p => p.category_id === c.category_id && match(p)) }));
+  const orphan = catalog.prods.filter(p => !catalog.cats.some(c => c.category_id === p.category_id) && match(p));
+  if (orphan.length) groups.push({ c: { category_id: 0, name: "بدون مجموعة" }, items: orphan });
+  const total = groups.reduce((s, g) => s + g.items.length, 0);
+  $("prodCount").textContent = total + " صنف";
+  if (!total) { $("tblProducts").innerHTML = '<div class="empty">لا توجد أصناف (تظهر بعد أول مزامنة من البرنامج)</div>'; return; }
+  let h = '<table class="ptbl"><tr><th>الصنف</th><th class="hm">بالإنجليزية</th><th>السعر</th><th class="hm">التكلفة</th><th>متاح</th><th></th></tr>';
+  for (const { c, items } of groups) {
+    if (!items.length) continue;
+    const closed = pCollapsed.has(c.category_id) && !q;
+    h += `<tr class="pgrp" data-g="${c.category_id}"><td colspan="6"><span class="pg-arrow">${closed ? "◂" : "▾"}</span> ${esc(c.name)} <span class="tag">${items.length}</span>
+      <span class="pg-off">${items.filter(p => !p.is_active).length ? "⛔ " + items.filter(p => !p.is_active).length + " موقوف" : ""}</span></td></tr>`;
+    if (closed) continue;
+    for (const p of [...items].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))) {
+      h += `<tr class="${p.is_active ? "" : "off"}" data-p="${p.product_id}">
+        <td><input class="txt" data-f="name_ar" value="${esc(p.name_ar)}" data-o="${esc(p.name_ar)}">${p.is_weighted ? ' <span class="tag">⚖ بالكيلو</span>' : ""}</td>
+        <td class="hm"><input class="txt" data-f="name_en" value="${esc(p.name_en || "")}" data-o="${esc(p.name_en || "")}" dir="ltr"></td>
+        <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(p.price)}" data-o="${Number(p.price)}"></td>
+        <td class="hm n" style="color:var(--muted)">${Number(p.cost_price) ? fmt(p.cost_price) : "—"}</td>
+        <td><label class="switch"><input type="checkbox" data-f="is_active" ${p.is_active ? "checked" : ""} data-o="${p.is_active ? 1 : 0}"><span></span></label></td>
+        <td><button class="btn sm ghost" data-edit="${p.product_id}" title="تعديل كل بيانات الصنف">✎ تعديل</button></td></tr>`;
+      for (const s of catalog.sizes.filter(s => s.product_id === p.product_id))
+        h += `<tr class="size" data-s="${p.product_id}" data-n="${esc(s.size_name)}"><td>↳ ${esc(s.size_name)}</td><td class="hm"></td>
+          <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(s.price)}" data-o="${Number(s.price)}"></td><td class="hm"></td><td></td><td></td></tr>`;
+    }
   }
   $("tblProducts").innerHTML = h + "</table>";
   $("tblProducts").querySelectorAll("input").forEach(i => i.oninput = i.onchange = () => { markChanged(i); countChanges(); });
+  $("tblProducts").querySelectorAll("tr.pgrp").forEach(tr => tr.onclick = () => { const id = Number(tr.dataset.g); pCollapsed.has(id) ? pCollapsed.delete(id) : pCollapsed.add(id); renderProducts(); });
+  $("tblProducts").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => productEditor(Number(b.dataset.edit)));
   countChanges();
+}
+function catOrderDlg() {
+  if (!catalog) return;
+  let list = sortedCats();
+  openDlg("⇅ ترتيب المجموعات", `<p class="note" style="margin-top:0">اسحب المجموعة أو استخدم الأسهم لترتيبها كما تحب — يُحفظ الترتيب لعرض الأصناف في الموقع.</p>
+    <div id="coList" class="co-list"></div>
+    <label style="display:block;margin:10px 0;font-weight:700"><input type="checkbox" id="coPos"> تطبيق نفس الترتيب على شاشة الكاشير أيضاً</label>
+    <div style="display:flex;gap:8px"><button class="btn green" id="coOk">✔ حفظ الترتيب</button><button class="btn gray" id="coReset">↺ ترتيب البرنامج</button></div>`);
+  const draw = () => {
+    $("coList").innerHTML = list.map((c, i) => `<div class="co-item" draggable="true" data-i="${i}"><span class="co-n">${i + 1}</span><span class="co-name">☰ ${esc(c.name)}</span>
+      <span class="co-cnt">${catalog.prods.filter(p => p.category_id === c.category_id).length} صنف</span>
+      <button class="btn sm ghost" data-up="${i}" ${i ? "" : "disabled"}>▲</button><button class="btn sm ghost" data-dn="${i}" ${i < list.length - 1 ? "" : "disabled"}>▼</button></div>`).join("");
+    const mv = (i, j) => { if (j < 0 || j >= list.length) return; const [x] = list.splice(i, 1); list.splice(j, 0, x); draw(); };
+    $("coList").querySelectorAll("[data-up]").forEach(b => b.onclick = () => mv(+b.dataset.up, +b.dataset.up - 1));
+    $("coList").querySelectorAll("[data-dn]").forEach(b => b.onclick = () => mv(+b.dataset.dn, +b.dataset.dn + 1));
+    let from = null;
+    $("coList").querySelectorAll(".co-item").forEach(el => {
+      el.ondragstart = e => { from = +el.dataset.i; e.dataTransfer.effectAllowed = "move"; el.classList.add("drag"); };
+      el.ondragend = () => el.classList.remove("drag");
+      el.ondragover = e => { e.preventDefault(); el.classList.add("over"); };
+      el.ondragleave = () => el.classList.remove("over");
+      el.ondrop = e => { e.preventDefault(); if (from !== null) mv(from, +el.dataset.i); from = null; };
+    });
+  };
+  draw();
+  $("coReset").onclick = () => { list = [...catalog.cats].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)); draw(); };
+  $("coOk").onclick = async () => {
+    try { localStorage.setItem("gs-catorder", JSON.stringify(list.map(c => c.category_id))); } catch (e) {}
+    if ($("coPos").checked) {
+      const cmds = list.map((c, i) => ({ c, so: i + 1 })).filter(x => Number(x.c.sort_order) !== x.so).map(x => ({ kind: "category.update", payload: { category_id: x.c.category_id, sort_order: x.so } }));
+      if (cmds.length && !(await send(cmds))) return;
+    }
+    $("dlg").close(); renderProducts(); toast("✔ حُفظ ترتيب المجموعات");
+  };
+}
+function productEditor(id) {
+  const p = catalog.prods.find(x => x.product_id === id); if (!p) return;
+  const sizes = catalog.sizes.filter(s => s.product_id === id).map(s => ({ o: s.size_name, name: s.size_name, price: Number(s.price), del: false }));
+  openDlg("✎ تعديل الصنف — " + p.name_ar, `<div class="form">
+    <div class="full"><label>اسم الصنف</label><input class="fld" id="peName" value="${esc(p.name_ar)}"></div>
+    <div><label>بالإنجليزية</label><input class="fld" id="peEn" dir="ltr" value="${esc(p.name_en || "")}"></div>
+    <div><label>المجموعة</label><select class="fld" id="peCat">${sortedCats().map(c => `<option value="${c.category_id}" ${c.category_id === p.category_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
+    <div><label>السعر (شامل الضريبة)</label><input class="fld" id="pePrice" type="number" step="0.5" min="0" value="${Number(p.price)}"></div>
+    <div><label>التكلفة</label><input class="fld" id="peCost" type="number" step="0.01" min="0" value="${Number(p.cost_price || 0)}"></div>
+    <div><label>الترتيب داخل المجموعة</label><input class="fld" id="peSort" type="number" step="1" min="0" value="${Number(p.sort_order || 0)}"></div>
+    <div><label>&nbsp;</label><label style="font-weight:700"><input type="checkbox" id="peW" ${p.is_weighted ? "checked" : ""}> يباع بالكيلو</label>
+      <label style="font-weight:700;margin-inline-start:14px"><input type="checkbox" id="peA" ${p.is_active ? "checked" : ""}> متاح</label></div>
+    <div class="full"><label>الأحجام</label><div id="peSizes"></div><button class="btn sm ghost" id="peAddSize" style="margin-top:6px">➕ حجم</button></div>
+    <div class="full"><button class="btn green" id="peOk">💾 حفظ</button> <span class="note" id="peMargin"></span></div></div>`);
+  const drawSizes = () => {
+    $("peSizes").innerHTML = sizes.length ? sizes.map((s, i) => `<div class="pe-size ${s.del ? "del" : ""}"><input class="fld" data-sn="${i}" value="${esc(s.name)}" placeholder="اسم الحجم">
+      <input class="fld" data-sp="${i}" type="number" step="0.5" min="0" value="${s.price}" placeholder="السعر"><button class="btn sm gray" data-sd="${i}">${s.del ? "↺" : "✖"}</button></div>`).join("") : '<div class="note">بدون أحجام</div>';
+    $("peSizes").querySelectorAll("[data-sn]").forEach(i => i.oninput = () => sizes[+i.dataset.sn].name = i.value.trim());
+    $("peSizes").querySelectorAll("[data-sp]").forEach(i => i.oninput = () => sizes[+i.dataset.sp].price = Number(i.value));
+    $("peSizes").querySelectorAll("[data-sd]").forEach(b => b.onclick = () => { const s = sizes[+b.dataset.sd]; if (!s.o) sizes.splice(+b.dataset.sd, 1); else s.del = !s.del; drawSizes(); });
+  };
+  drawSizes();
+  const margin = () => { const pr = Number($("pePrice").value), c = Number($("peCost").value); $("peMargin").textContent = pr > 0 && c > 0 ? `هامش الربح: ${fmt(pr - c)} (${((pr - c) / pr * 100).toFixed(1)}%)` : ""; };
+  $("pePrice").oninput = $("peCost").oninput = margin; margin();
+  $("peAddSize").onclick = () => { sizes.push({ o: null, name: "", price: Number($("pePrice").value) || 0, del: false }); drawSizes(); };
+  $("peOk").onclick = async () => {
+    const payload = { product_id: id }, v = {
+      name_ar: $("peName").value.trim(), name_en: $("peEn").value.trim(), category_id: Number($("peCat").value), price: Number($("pePrice").value),
+      cost_price: Number($("peCost").value || 0), sort_order: Number($("peSort").value || 0), is_weighted: $("peW").checked, is_active: $("peA").checked };
+    if (!v.name_ar) { toast("أدخل اسم الصنف"); return; }
+    if (!(v.price >= 0) || !(v.cost_price >= 0)) { toast("⚠ سعر غير صحيح"); return; }
+    const old = { name_ar: p.name_ar, name_en: p.name_en || "", category_id: p.category_id, price: Number(p.price), cost_price: Number(p.cost_price || 0), sort_order: Number(p.sort_order || 0), is_weighted: !!p.is_weighted, is_active: !!p.is_active };
+    Object.keys(v).forEach(k => { if (v[k] !== old[k]) payload[k] = v[k]; });
+    const cmds = Object.keys(payload).length > 1 ? [{ kind: "product.update", payload }] : [];
+    const names = sizes.filter(s => !s.del).map(s => s.name);
+    if (names.some(n => !n) || new Set(names).size !== names.length) { toast("⚠ أسماء الأحجام فارغة أو مكررة"); return; }
+    for (const s of sizes) {
+      if (s.del && s.o) cmds.push({ kind: "size.update", payload: { product_id: id, size_name: s.o, op: "delete" } });
+      else if (!s.o) cmds.push({ kind: "size.update", payload: { product_id: id, size_name: s.name, price: s.price, op: "add" } });
+      else {
+        const orig = catalog.sizes.find(x => x.product_id === id && x.size_name === s.o);
+        if (s.name !== s.o || s.price !== Number(orig.price)) cmds.push({ kind: "size.update", payload: Object.assign({ product_id: id, size_name: s.o, price: s.price }, s.name !== s.o ? { new_name: s.name } : {}) });
+      }
+    }
+    if (!cmds.length) { toast("لا توجد تغييرات"); return; }
+    if (await send(cmds)) $("dlg").close();
+  };
 }
 function valOf(i) { return i.type === "checkbox" ? (i.checked ? "1" : "0") : i.value.trim(); }
 function markChanged(i) { const ch = valOf(i) !== String(i.dataset.o); i.classList.toggle("changed", ch); return ch; }
@@ -1575,7 +1701,7 @@ $("pSave").onclick = async () => {
 $("pBulk").onclick = () => {
   if (!catalog) return;
   openDlg("٪ تغيير جماعي للأسعار", `<div class="form">
-    <div class="full"><label>المجموعة</label><select class="fld" id="bCat"><option value="0">كل الأصناف</option>${catalog.cats.map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="full"><label>المجموعة</label><select class="fld" id="bCat"><option value="0">كل الأصناف</option>${sortedCats().map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("")}</select></div>
     <div><label>نوع التغيير</label><select class="fld" id="bMode"><option value="pct">نسبة %</option><option value="amount">مبلغ ثابت ر.س</option></select></div>
     <div><label>القيمة (سالبة للتخفيض)</label><input class="fld" id="bVal" type="number" step="0.5" value="5"></div>
     <div><label>التقريب</label><select class="fld" id="bRound"><option value="0">بدون</option><option value="0.5">لأقرب نصف ريال</option><option value="1" selected>لأقرب ريال</option><option value="5">لأقرب 5 ريال</option></select></div>
@@ -1589,12 +1715,13 @@ $("pBulk").onclick = () => {
     if (await send({ kind: "price.bulk", payload: { category_id: Number($("bCat").value), mode: $("bMode").value, value: v, round: Number($("bRound").value), include_sizes: $("bSizes").checked } })) $("dlg").close();
   };
 };
+$("pOrder").onclick = () => catOrderDlg();
 $("pNew").onclick = () => {
   if (!catalog) return;
   openDlg("➕ صنف جديد", `<div class="form">
     <div class="full"><label>اسم الصنف</label><input class="fld" id="nName"></div>
     <div><label>بالإنجليزية</label><input class="fld" id="nEn" dir="ltr"></div>
-    <div><label>المجموعة</label><select class="fld" id="nCat">${catalog.cats.map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("")}</select></div>
+    <div><label>المجموعة</label><select class="fld" id="nCat">${sortedCats().map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("")}</select></div>
     <div><label>السعر (شامل الضريبة)</label><input class="fld" id="nPrice" type="number" step="0.5" min="0"></div>
     <div><label>&nbsp;</label><label style="font-weight:600"><input type="checkbox" id="nW"> يباع بالكيلو (السعر لكل كجم)</label></div>
     <div class="full"><button class="btn green" id="nOk">✔ إضافة</button></div></div>`);
@@ -1802,6 +1929,7 @@ const MONEY = /مبلغ|إجمالي|الإجمالي|رصيد|الرصيد|مد
 function cellFmt(v, col, num) {
   if (v === null || v === undefined || v === "") return "";
   if (!num) return esc(v);
+  if (typeof v === "string" && (/%$/.test(v.trim()) || isNaN(Number(v)))) return esc(v);
   if (/%/.test(col)) return Number(v).toFixed(1);
   return MONEY.test(col) ? fmt(v) : fmtQ(v);
 }
@@ -1826,22 +1954,141 @@ function reportHtml(res, ctx = {}) {
   });
   return h;
 }
-function exportCsv(res) {
-  const lines = [res.title, res.sub || "", res.summary || ""];
-  (res.tables || []).forEach(t => {
-    lines.push("");
-    if (t.title) lines.push(t.title);
-    lines.push(t.cols.map(csvCell).join(","));
-    t.rows.forEach(r => lines.push(r.map(v => csvCell(v == null ? "" : typeof v === "number" ? v : String(v).trim())).join(",")));
+// ----------------------------------------------------------------- تصدير Excel حقيقي (.xlsx) منسّق — بدون مكتبات
+// (ملفات CSV كانت تظهر في عمود واحد على Windows العربي لأن فاصل القوائم هناك «؛»)
+const XL_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function xlCrc(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = XL_CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function xlZip(files) { // [[name, string]] → Blob (تخزين بدون ضغط)
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  files.forEach(([name, text]) => {
+    const nb = enc.encode(name), data = enc.encode(text), crc = xlCrc(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, dt, 2], [12, dd, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nb.length, 2], [28, 0, 2]]
+      .forEach(([o, v, s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), nb, data);
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, dt, 2], [14, dd, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nb.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+      .forEach(([o, v, s]) => s === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    central.push(new Uint8Array(c.buffer), nb);
+    off += 30 + nb.length + data.length;
   });
-  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = (res.title || "تقرير").replace(/[\\/:*?"<>|]/g, "_") + ".csv";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  const csize = central.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, csize, 4], [16, off, 4], [20, 0, 2]]
+    .forEach(([o, v, s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
-function csvCell(v) { const s = String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+const xlEsc = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const xlCol = c => { let s = ""; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + (c - 1) % 26) + s; return s; };
+// الأنماط
+// 0 نص • 1 رأس عمود • 2 مبلغ • 3 كمية • 4 عنوان التقرير • 5 وصف • 6 عنوان جدول • 7 نسبة
+// 8 نص إجمالي • 9 مبلغ إجمالي • 10 كمية إجمالي • 11 نسبة إجمالي • 12 نص مجموعة • 13 مبلغ مجموعة • 14 كمية مجموعة • 15 نسبة مجموعة • 16 ملخص
+const XL_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00;[Red]-#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.###;[Red]-#,##0.###"/><numFmt numFmtId="166" formatCode="0.0&quot;%&quot;;[Red]-0.0&quot;%&quot;"/></numFmts>
+<fonts count="6"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="16"/><color rgb="FF12506D"/><name val="Arial"/></font><font><i/><sz val="10"/><color rgb="FF6B7785"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FF12506D"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF12506D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F0F5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4D6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F4F7"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9D3DD"/></left><right style="thin"><color rgb="FFC9D3DD"/></right><top style="thin"><color rgb="FFC9D3DD"/></top><bottom style="thin"><color rgb="FFC9D3DD"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF12506D"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="17">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+<xf numFmtId="164" fontId="5" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="5" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="5" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+<xf numFmtId="164" fontId="5" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="165" fontId="5" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="166" fontId="5" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="5" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function xlNum(v) { // رقم أو null
+  if (typeof v === "number") return isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const s = v.trim().replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(/٬/g, ",");
+  if (!/^[-−]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?%?$/.test(s) || (/^0\d/.test(s) && !/^0\./.test(s))) return null;
+  return parseFloat(s.replace(/[,%]/g, "").replace("−", "-"));
+}
+function xlBuildSheet(res) {
+  const tables = (res.tables || []).filter(t => t && t.cols);
+  const nCols = Math.max(2, ...tables.map(t => t.cols.length));
+  const widths = Array(nCols).fill(10), rows = [], merges = [];
+  let r = 0;
+  const cellS = (c, row, s, st) => `<c r="${xlCol(c)}${row}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xlEsc(s)}</t></is></c>`;
+  const cellN = (c, row, n, st) => `<c r="${xlCol(c)}${row}" s="${st}"><v>${n}</v></c>`;
+  const line = (text, st, ht) => { r++; rows.push(`<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ""}>${cellS(0, r, text, st)}</row>`); merges.push(`A${r}:${xlCol(nCols - 1)}${r}`); };
+  line(res.title || "تقرير", 4, 28);
+  const sub = [res.sub, res.generated_at].filter(Boolean).join(" • ");
+  if (sub) line(sub, 5);
+  if (res.summary) String(res.summary).split(/\n/).filter(Boolean).forEach(s => line(s, 16, 22));
+  let freeze = 0, filter = "";
+  tables.forEach(t => {
+    r++; rows.push(`<row r="${r}" ht="8" customHeight="1"/>`);
+    if (t.title) line(t.title + (t.rows ? `  (${t.rows.length})` : ""), 6, 22);
+    const num = t.num || [];
+    r++; const head = r;
+    rows.push(`<row r="${r}" ht="30" customHeight="1">${t.cols.map((c, i) => cellS(i, r, c, 1)).join("")}</row>`);
+    t.cols.forEach((c, i) => widths[i] = Math.max(widths[i], Math.min(24, String(c).length * 1.1 + 3)));
+    if (tables.length === 1) { freeze = head; if ((t.rows || []).length) filter = `A${head}:${xlCol(t.cols.length - 1)}${head + t.rows.length}`; }
+    (t.rows || []).forEach((row, ri) => {
+      r++;
+      const st = (t.styles && t.styles[ri]) || "", band = st === "T" ? 8 : (st === "H" || st === "G") ? 12 : 0;
+      let h = `<row r="${r}">`;
+      row.forEach((v, j) => {
+        if (v === null || v === undefined || v === "") { if (band) h += cellS(j, r, "", band); return; }
+        const col = t.cols[j] || "", n = num[j] || typeof v === "number" ? xlNum(v) : null;
+        if (n !== null) {
+          const kind = /%/.test(col) || (typeof v === "string" && /%$/.test(v.trim())) ? 3 : MONEY.test(col) || !Number.isInteger(n) ? 1 : 2;
+          h += cellN(j, r, n, band === 8 ? [0, 9, 10, 11][kind] : band === 12 ? [0, 13, 14, 15][kind] : [0, 2, 3, 7][kind]);
+          widths[j] = Math.max(widths[j], Math.min(22, Math.abs(n).toFixed(kind === 1 ? 2 : 0).length * 1.25 + 4));
+        } else {
+          const s = String(v).trim();
+          h += cellS(j, r, s, band || 0);
+          widths[j] = Math.max(widths[j], Math.min(55, s.length * 1.05 + 3));
+        }
+      });
+      rows.push(h + "</row>");
+    });
+    if (!(t.rows || []).length) line("لا توجد بيانات", 5);
+  });
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${xlCol(nCols - 1)}${Math.max(r, 1)}"/>
+<sheetViews><sheetView rightToLeft="1" showGridLines="0" workbookViewId="0">${freeze ? `<pane ySplit="${freeze}" topLeftCell="A${freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ""}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="18"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w.toFixed(1)}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${rows.join("")}</sheetData>${filter ? `<autoFilter ref="${filter}"/>` : ""}<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${nCols > 6 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/>
+<headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`;
+  return { xml, filter };
+}
+function xlsxBlob(res) {
+  const { xml, filter } = xlBuildSheet(res);
+  const name = String(res.sheet || res.title || "تقرير").replace(/[\[\]:*?/\\]/g, " ").trim().slice(0, 31) || "تقرير";
+  return xlZip([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${xlEsc(name)}" sheetId="1" r:id="rId1"/></sheets>${filter ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${xlEsc(name.replace(/'/g, "''"))}'!${filter.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2")}</definedName></definedNames>` : ""}</workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/worksheets/sheet1.xml", xml],
+    ["xl/styles.xml", XL_STYLES]
+  ]);
+}
+function exportCsv(res) { // الاسم القديم محفوظ — كل أزرار «📤 Excel» تمر من هنا
+  try {
+    const blob = xlsxBlob(res), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (res.title || "تقرير").replace(/[\\/:*?"<>|]/g, "_") + ".xlsx";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { console.error(e); toast("تعذر إنشاء ملف Excel: " + e.message, 5000); }
+}
 function printReport(res) {
   const w = window.open("", "_blank");
   if (!w) { toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
@@ -1997,6 +2244,7 @@ async function selectReport(key, autoRun) {
     if (!catalog) await loadCatalog().catch(() => {});
     h += `<select class="fld" id="rpProduct"><option value="">— اختر الصنف —</option>${(catalog ? catalog.prods : []).map(p => `<option>${esc(p.name_ar)}</option>`).join("")}</select>`;
   }
+  if (extra === "years") h += `<label style="font-weight:700">قارن بآخر <select class="fld" id="rpYears">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? "selected" : ""}>${n}</option>`).join("")}</select> سنوات</label>`;
   if (extra === "emp") { try { await hrEnsure(); } catch (e) {} h += `<select class="fld" id="rpEmp"><option value="">— اختر الموظف —</option>${(hr ? hr.employees : []).map(e => `<option value="${e.id}">${esc(e.no)} — ${esc(e.name)}${e.active ? "" : " (موقوف)"}</option>`).join("")}</select>`; }
   if (extra === "account") { await ensureAccounts(); h += `<input class="fld" id="rpAccount" list="dlAccAll" placeholder="الحساب: اكتب الكود أو الاسم" style="min-width:280px">`; }
   if (extra === "level") h += `<select class="fld" id="rpLevel"><option value="1">المستوى 1</option><option value="2">المستوى 2</option><option value="3">المستوى 3</option><option value="4" selected>كل المستويات</option></select><label style="font-weight:600"><input type="checkbox" id="rpZero" checked> إخفاء الأصفار</label>`;
@@ -2016,6 +2264,7 @@ function centerParams() {
   const key = rcCurrent, r = REP_INDEX[key], p = {};
   if (r[3] === "at") p.at = $("rpAt").value;
   else [p.from, p.to] = periodRange(rcPeriod, $("rpFrom").value, $("rpTo").value);
+  if (r[4] === "years") p.years = Number($("rpYears").value);
   if (r[4] === "product") { p.product = $("rpProduct").value; if (!p.product) throw new Error("اختر الصنف"); }
   if (r[4] === "emp") { p.emp_id = Number($("rpEmp").value); if (!p.emp_id) throw new Error("اختر الموظف"); }
   if (r[4] === "account") { p.code = accCodeFrom($("rpAccount").value); if (!p.code) throw new Error("اختر الحساب"); }
@@ -4752,18 +5001,25 @@ function brTotals(rows) {
   return T;
 }
 function brKpiHtml(rows, run, endDate) {
-  const T = brTotals(rows);
-  const k = brIsBank()
-    ? [["➖ المنصرف (صادر / سحب)", fmt(T.exp), "main"], ["➕ الوارد (إيداعات وتحويلات)", fmt(T.inc)], ["🏪 إيداعات نقدية من الخزنة", fmt(T.dep)], ["⚖ تسويات (±)", fmt(T.adj)], ["صافي الحركة", fmt(T.net)], ["📝 عدد الحركات", T.n]]
-    : [["💸 المصروفات", fmt(T.exp), "main"], ["💵 المبيعات النقدية", fmt(T.inc)], ["🏦 الإيداعات البنكية", fmt(T.dep)], ["⚖ فروق الخزينة (±)", fmt(T.adj)], ["صافي الحركة", fmt(T.net)], ["📝 عدد الحركات", T.n]];
-  if (T.pending) k.push(["⏳ بانتظار المراجعة", T.pending]);
+  const T = brTotals(rows), bank = brIsBank(), K = (l, v, c) => ({ l, v, c });
+  // الترتيب: رصيد أول ← المبيعات ← الإيداعات ← المصروفات ← فرق الخزينة ← صافي الحركة ← عدد الحركات ← رصيد الخزنة
+  const k = [];
+  if (run) k.push(K("🔓 رصيد أول الفترة", fmt(run.start), "main soft"));
+  k.push(K(bank ? "➕ الوارد (إيداعات وتحويلات)" : "💵 المبيعات النقدية", fmt(T.inc), "up"));
+  k.push(K(bank ? "🏪 إيداعات نقدية من الخزنة" : "🏦 الإيداعات البنكية", fmt(T.dep)));
+  k.push(K(bank ? "➖ المنصرف (صادر / سحب)" : "💸 المصروفات", fmt(T.exp), "down"));
+  k.push(K(bank ? "⚖ تسويات (±)" : "⚖ فرق الخزينة (±)", fmt(T.adj)));
+  k.push(K("📊 صافي الحركة", fmt(T.net), T.net < 0 ? "down" : "up"));
+  k.push(K("📝 عدد الحركات", T.n));
+  if (run) k.push(K(`🧮 ${bank ? "رصيد البنك" : "رصيد الخزنة"} (نهاية ${endDate.slice(5)})`, fmt(run.end), "main"));
+  const extra = [];
+  if (T.pending) extra.push(K("⏳ بانتظار المراجعة", T.pending));
   if (run) {
-    k.splice(1, 0, [`🧮 ${brIsBank() ? "رصيد البنك" : "رصيد الخزينة"} (نهاية ${endDate.slice(5)})`, fmt(run.end), "main"]);
-    k.push(["🔓 رصيد أول الفترة", fmt(run.start)]);
     const diffs = Object.entries(run.days).filter(([, d]) => Math.abs(d.diff) > 0.5);
-    if (diffs.length) k.push(["⚠ فروق بين الحساب والشيت", diffs.slice(-3).map(([d, x]) => `${d.slice(5)}: ${fmt(x.diff)}`).join(" • ")]);
+    if (diffs.length) extra.push(K("⚠ فروق بين الحساب والشيت", diffs.slice(-3).map(([d, x]) => `${d.slice(5)}: ${fmt(x.diff)}`).join(" • ")));
   }
-  return k.map(([l, v, c]) => `<div class="kpi ${c || ""}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+  const card = x => `<div class="kpi ${x.c || ""}"><div class="l">${x.l}</div><div class="v">${x.v}</div></div>`;
+  return `<div class="kpis br-row" style="--n:${k.length}">${k.map(card).join("")}</div>` + (extra.length ? `<div class="kpis" style="margin-top:10px">${extra.map(card).join("")}</div>` : "");
 }
 
 function brFiltered() {
@@ -5207,7 +5463,7 @@ function kindAct(k) {
 //  التقارير داخل كل قسم (الصف الفرعي «📑 تقارير»)
 // =====================================================================
 const REP_GROUP = {
-  rep_sales: ["local:compare", "local:weekday", "local:monthly", "cashier", "sales:DailySummary", "sales:ByHour", "sales:PaymentTypes", "sales:OrderTypes", "sales:Discounts", "sales:Returns"],
+  rep_sales: ["local:compare", "local:yoy", "local:weekday", "local:monthly", "cashier", "sales:DailySummary", "sales:ByHour", "sales:PaymentTypes", "sales:OrderTypes", "sales:Discounts", "sales:Returns"],
   rep_menu: ["local:abc", "local:movers", "sales:ItemSales", "sales:SingleItem", "sales:CategorySales", "sales:ReturnedItems", "sales:MaterialUsage", "stock.fish", "stock.materials"],
   rep_acc: ["local:profit", "local:expmonth", "acc.income", "acc.balance", "acc.trial", "acc.ledger", "acc.journal", "acc.vat", "sales:Expenses"],
   rep_sup: ["local:purch", "sales:Purchases", "sales:MaterialUsage"],
@@ -5216,6 +5472,7 @@ const REP_GROUP = {
 let rcFilter = "rep_sales";
 const LOCAL_REPORTS = [
   ["local:compare", "📈 مقارنة بالفترة السابقة", "المبيعات والطلبات والمصروفات مقارنة بنفس طول الفترة السابقة (البرنامجين)", "month"],
+  ["local:yoy", "📅 مقارنة بنفس الفترة من السنوات السابقة", "نسبة النمو والاتجاه العام: نفس التواريخ في كل سنة سابقة (البرنامجين + الدفتر)", "month", "years"],
   ["local:weekday", "📆 أداء أيام الأسبوع", "متوسط مبيعات كل يوم من أيام الأسبوع — لتخطيط العمالة والمشتريات", "quarter"],
   ["local:monthly", "📊 الاتجاه الشهري", "مبيعات كل شهر للبرنامجين والمصروفات والنمو", "year"],
   ["local:abc", "⭐ تحليل ABC للأصناف", "الأصناف التي تصنع 80% من المبيعات (A) والأصناف الضعيفة (C)", "month"],
@@ -5278,6 +5535,50 @@ async function localReport(key, p) {
     const ch = lrPct(a.pos + a.apex, b.pos + b.apex);
     return Object.assign(base, { summary: `المبيعات ${ch >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(ch)}% مقارنة بالفترة السابقة (${pf} ← ${pt})`, ok: ch >= 0,
       tables: [lrT("المقارنة", ["البند", "الفترة الحالية", "الفترة السابقة", "الفرق", "التغير"], [false, true, true, true, true], rows, rows.map((r, i) => i === 2 ? "T" : ""))] });
+  }
+  if (key === "local:yoy") {
+    const N = Math.max(1, Math.min(6, Number(p.years) || 3));
+    const shift = (d, k) => { const [y, m, dd] = d.split("-").map(Number), last = new Date(y - k, m, 0).getDate(); return `${y - k}-${String(m).padStart(2, "0")}-${String(Math.min(dd, last)).padStart(2, "0")}`; };
+    const periods = Array.from({ length: N + 1 }, (_, k) => ({ k, y: Number(f.slice(0, 4)) - k, f: shift(f, k), t: shift(t, k) }));
+    const data = await Promise.all(periods.map(async P => { const [S, L] = await Promise.all([lrSales(P.f, P.t), lrLedger(P.f, P.t)]); return { P, S, L }; }));
+    const yrs = data.map(({ P, S, L }) => {
+      const o = { label: P.f.slice(0, 4) === P.t.slice(0, 4) ? String(P.y) : `${P.f.slice(0, 4)}/${P.t.slice(2, 4)}`, pos: 0, apex: 0, n: 0, cash: 0, card: 0, days: 0, exp: 0, months: {} };
+      Object.entries(S.days).forEach(([d, x]) => { o.pos += x.pos; o.apex += x.apex; o.n += x.posN + x.apexN; o.cash += x.cash; o.card += x.card; if (x.pos + x.apex > 0) o.days++;
+        const mk = d.slice(5, 7); o.months[mk] = (o.months[mk] || 0) + x.pos + x.apex; });
+      o.exp = L.filter(r => r.kind === "expense").reduce((s2, r) => s2 + lrNum(r.amount), 0);
+      o.tot = o.pos + o.apex; o.has = o.tot > 0; return o;
+    });
+    const withData = yrs.filter(y => y.has);
+    const cagr = (a, b, n) => a > 0 && b > 0 && n > 0 ? Math.round(1000 * (Math.pow(a / b, 1 / n) - 1)) / 10 : "—";
+    const oldestIdx = (() => { for (let i = yrs.length - 1; i > 0; i--) if (yrs[i].has) return i; return 0; })();
+    const metric = (name, fn) => {
+      const vals = yrs.map(y => y.has || name.includes("مصروف") ? r2(fn(y)) : "—");
+      const cur = fn(yrs[0]), prev = yrs[1] && yrs[1].has ? fn(yrs[1]) : null, old = oldestIdx ? fn(yrs[oldestIdx]) : null;
+      return [name, ...vals, !prev ? "—" : lrPct(cur, prev), oldestIdx ? cagr(cur, old, oldestIdx) : "—"];
+    };
+    const rows = [
+      metric("مبيعات غاوي سمك", y => y.pos), metric("مبيعات Apex", y => y.apex), metric("الإجمالي", y => y.tot), metric("عدد الطلبات", y => y.n),
+      metric("متوسط الطلب", y => y.n ? y.tot / y.n : 0), metric("متوسط المبيعات اليومي", y => y.days ? y.tot / y.days : 0), metric("أيام البيع", y => y.days),
+      metric("نقدي", y => y.cash), metric("شبكة", y => y.card), metric("مصروفات الدفتر", y => y.exp), metric("الصافي بعد مصروفات الدفتر", y => y.tot - y.exp)];
+    const cols = ["البند", ...yrs.map((y, i) => y.label + (i ? "" : " (الحالية)")), "النمو عن السنة السابقة %", "متوسط النمو السنوي %"];
+    const num = cols.map((c, i) => i > 0);
+    const tables = [lrT(`نفس الفترة في كل سنة (${f.slice(5)} ← ${t.slice(5)})`, cols, num, rows, rows.map((r, i) => i === 2 ? "T" : ""))];
+    // تطور النمو سنة بسنة
+    const chain = yrs.map((y, i) => { const pr = yrs[i + 1]; return [y.label, y.has ? r2(y.tot) : "—", y.has && pr && pr.has ? r2(y.tot - pr.tot) : "—", y.has && pr && pr.has ? lrPct(y.tot, pr.tot) : "—", y.n || "—", y.days ? r2(y.tot / y.days) : "—"]; });
+    tables.push(lrT("📈 الاتجاه سنة بسنة", ["السنة", "إجمالي المبيعات", "الفرق عن التي قبلها", "النمو %", "الطلبات", "متوسط اليوم"], [false, true, true, true, true, true], chain));
+    const mks = [...new Set(yrs.flatMap(y => Object.keys(y.months)))].sort();
+    if (mks.length > 1) {
+      const mrows = mks.map(mk => [mk, ...yrs.map(y => y.months[mk] ? r2(y.months[mk]) : "—"), yrs[1] && yrs[1].months[mk] ? lrPct(yrs[0].months[mk] || 0, yrs[1].months[mk]) : "—"]);
+      tables.push(lrT("🗓 الأشهر داخل الفترة", ["الشهر", ...yrs.map(y => y.label), "النمو عن السنة السابقة %"], [false, ...yrs.map(() => true), true], mrows));
+    }
+    let summary;
+    if (withData.length < 2) summary = `لا توجد بيانات مبيعات في نفس الفترة من السنوات السابقة (أقدم بيانات مرفوعة للموقع أحدث من ${periods[1].f}) — المقارنة تكتمل تلقائياً مع تراكم البيانات`;
+    else {
+      const g1 = yrs[1].has ? lrPct(yrs[0].tot, yrs[1].tot) : null, c = oldestIdx > 1 ? cagr(yrs[0].tot, yrs[oldestIdx].tot, oldestIdx) : null;
+      const ups = yrs.slice(0, oldestIdx).filter((y, i) => y.tot >= yrs[i + 1].tot).length, trend = ups === oldestIdx ? "صاعد باستمرار 📈" : ups === 0 ? "هابط باستمرار 📉" : ups >= oldestIdx / 2 ? "صاعد في الغالب ↗" : "هابط في الغالب ↘";
+      summary = (g1 === null ? "" : `المبيعات ${g1 >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(g1)}% عن نفس الفترة من ${yrs[1].label}`) + (c !== null && c !== "—" ? ` • متوسط النمو السنوي ${c}% منذ ${yrs[oldestIdx].label}` : "") + ` • الاتجاه العام: ${trend}`;
+    }
+    return Object.assign(base, { sub: base.sub + ` • مقارنة بآخر ${N} ${N > 2 ? "سنوات" : "سنة"} بنفس التواريخ`, summary, ok: withData.length < 2 ? undefined : yrs[1].has ? yrs[0].tot >= yrs[1].tot : undefined, tables });
   }
   if (key === "local:weekday") {
     const S = await lrSales(f, t), w = WD.map(() => ({ n: 0, s: 0, max: 0, maxD: "", o: 0 }));
