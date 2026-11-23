@@ -221,6 +221,23 @@
   .co-n { width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 800; }
   .co-name { flex: 1; font-weight: 700; } .co-cnt { color: var(--muted); font-size: .82rem; }
   .pe-size { display: grid; grid-template-columns: 1fr 120px auto; gap: 6px; margin-bottom: 6px; } .pe-size.del input { text-decoration: line-through; opacity: .5; }
+  .pr-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .pr-tools #prFind { flex: 2; min-width: 160px; } .pr-tools #prCat { flex: 1; min-width: 130px; }
+  .pr-only { font-weight: 700; white-space: nowrap; }
+  .pr-list { max-height: 52vh; } .pr-tbl .pr-q { width: 92px; text-align: center; } .pr-tbl .pr-u { min-width: 84px; padding: 6px; }
+  .pr-tbl tr.picked td { background: rgba(46,160,90,.09); } .pr-tbl tr.picked td:first-child { font-weight: 800; }
+  .pr-total { background: var(--foam, #e3f0f5); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  @media (max-width: 560px) { .pr-tbl .pr-q { width: 70px; } .pr-tbl .pr-u { min-width: 64px; font-size: .85rem; } .pr-tbl td, .pr-tbl th { padding: 6px 4px; } }
+  .wa-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .wa-grid { grid-template-columns: 1fr; } .wa-right { order: -1; } }
+  .wa-right { display: flex; flex-direction: column; gap: 4px; } .wa-h { font-weight: 800; color: var(--navy); margin-top: 10px; }
+  :root[data-theme="dark"] .wa-h { color: #9fd6e2; }
+  .wa-vars { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; } .wa-vars .chip { font-size: .75rem; padding: 3px 8px; }
+  .wa-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .wa-row select { width: auto; }
+  .wa-prev { background: #e7f8ec; border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; font-size: .9rem; max-height: 180px; overflow: auto; color: #14532d; }
+  :root[data-theme="dark"] .wa-prev { background: #12301f; color: #c9f0d6; }
+  .wa-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; } .wa-delay { display: flex; gap: 4px; align-items: center; font-weight: 700; } .wa-delay input { width: 70px; }
+  .wa-stat { margin-top: 8px; color: var(--green); font-weight: 700; } .wa-cfg { margin-top: 10px; } .wa-cfg summary { cursor: pointer; font-weight: 700; }
+  .wa-tbl tr.wa-next td { background: rgba(37,211,102,.14); font-weight: 700; }
   .pm-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; padding: 10px 16px 14px; }
   .pm-items label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; padding: 4px 0; cursor: pointer; }
   .pm-items label.sec { color: var(--blue); }
@@ -313,6 +330,7 @@
     <button data-g="sup" data-v="suppliers">🚚 الموردون والمشتريات</button>
     <button data-g="sup" data-v="rep_sup">📑 تقارير</button>
     <button data-g="cus" data-v="customers">👥 العملاء</button>
+    <button data-g="cus" data-v="cuwa">📣 إرسال العروض (واتساب)</button>
     <button data-g="cus" data-v="rep_cus">📑 تقارير</button>
     <button data-g="hr" data-v="hr">👔 الموظفين والرواتب</button>
     <button data-g="hr" data-v="rep_hr">📑 تقارير</button>
@@ -432,6 +450,50 @@
         <button class="btn sm ghost" id="cuCsv">📤 Excel</button>
       </div>
       <div class="scroll" style="max-height:none" id="tblCustomers"></div>
+    </div>
+  </main></section>
+
+  <!-- ================= إرسال العروض للعملاء (واتساب) ================= -->
+  <section class="view" id="v-cuwa"><main>
+    <div class="card">
+      <h2>📣 إرسال العروض للعملاء (واتساب) <span class="tag" id="waCount"></span></h2>
+      <div class="wa-grid">
+        <div class="wa-left">
+          <div class="toolbar">
+            <input type="search" id="waSearch" placeholder="🔍 بحث في القائمة (الاسم أو الجوال أو التصنيف)">
+            <button class="btn sm" id="waSelAll">☑ تحديد الكل</button><button class="btn sm gray" id="waSelNone">☐ إلغاء الكل</button>
+          </div>
+          <p class="note" style="margin:4px 0">حدد (✓) من تريد الإرسال لهم — غير الراغبين بالعروض مستبعدون تلقائياً.</p>
+          <div class="scroll" id="waTbl" style="max-height:68vh"></div>
+        </div>
+        <div class="wa-right">
+          <label class="wa-h">1) اختر العملاء</label>
+          <select class="fld" id="waSeg"></select>
+          <div id="waDaysBox" class="hidden" style="margin-top:6px"><label>عدد الأيام <input class="fld" type="number" id="waDays" min="1" value="30" style="width:90px;display:inline-block"></label></div>
+          <label class="wa-h">2) الرسالة</label>
+          <select class="fld" id="waTpl"></select>
+          <textarea class="fld" id="waMsg" rows="8" style="margin-top:6px;resize:vertical"></textarea>
+          <div class="wa-vars" id="waVars"><button class="chip sm" data-v="{العميل}">{العميل}</button><button class="chip sm" data-v="{الاسم}">{الاسم}</button><button class="chip sm" data-v="{الجوال}">{الجوال}</button><button class="chip sm" data-v="{النقاط}">{النقاط}</button><button class="chip sm" data-v="{قيمة_النقاط}">{قيمة_النقاط}</button><button class="chip sm" data-v="{المطعم}">{المطعم}</button><button class="chip sm" data-v="{رابط_التقييم}">{رابط_التقييم}</button><button class="chip sm" data-v="{العرض}">{العرض}</button><button class="chip sm" data-v="{وجبة_اليوم}">{وجبة_اليوم}</button><button class="chip sm" data-v="{الكوبون}">{الكوبون}</button><button class="chip sm" data-v="{تفاصيل_الكوبون}">{تفاصيل_الكوبون}</button><button class="chip sm" data-v="{نقاط_الداعي}">{نقاط_الداعي}</button><button class="chip sm" data-v="{نقاط_المدعو}">{نقاط_المدعو}</button></div>
+          <div class="wa-row"><label>مناداة العميل {العميل}:</label><select class="fld" id="waGreet"><option value="phone">📱 برقم الجوال</option><option value="name">👤 بالاسم</option></select>
+            <button class="btn sm ghost" id="waMine" title="حفظ الرسالة الحالية كقالب">⭐ حفظ كقالب</button></div>
+          <div class="wa-prev"><b>معاينة:</b><div id="waPrev"></div></div>
+          <label class="wa-h">🎟 كوبون مرفق (متغير {الكوبون})</label><select class="fld" id="waCoupon"></select>
+          <label class="wa-h">🔥 عرض مرفق (متغير {العرض})</label><select class="fld" id="waOffer"></select>
+          <label class="wa-h">3) فتح الإرسال عبر</label>
+          <select class="fld" id="waVia"><option value="web">🌐 واتساب ويب (نافذة واحدة تتحدث لكل عميل)</option><option value="app">💻 تطبيق واتساب على الكمبيوتر</option><option value="wame">📱 رابط wa.me (الجوال)</option></select>
+          <div class="wa-btns">
+            <button class="btn green" id="waNext">▶ فتح التالي في واتساب</button><button class="btn gray" id="waSkip">⏭ تخطي</button>
+            <button class="btn" id="waAuto">⚡ إرسال تلقائي بالتوالي</button><label class="wa-delay">كل <input class="fld" type="number" id="waDelay" min="5" value="20"> ثانية</label>
+          </div>
+          <div class="wa-stat" id="waStat"></div>
+          <div class="wa-btns"><button class="btn sm ghost" id="waReset">↺ من البداية</button><button class="btn sm ghost" id="waCopy">📋 نسخ الأرقام</button><button class="btn sm ghost" id="waXls">📤 Excel</button></div>
+          <details class="wa-cfg"><summary>⚙ إعدادات الرسائل</summary>
+            <div class="form"><div><label>اسم المطعم {المطعم}</label><input class="fld" id="waStore"></div><div><label>قيمة النقطة (ر.س)</label><input class="fld" type="number" step="0.01" id="waPv"></div>
+            <div class="full"><label>رابط تقييم Google {رابط_التقييم}</label><input class="fld" id="waReview" dir="ltr" placeholder="https://g.page/r/..."></div></div></details>
+          <p class="note">«فتح التالي» يفتح محادثة العميل والرسالة جاهزة — اضغط إرسال في واتساب ثم ارجع واضغط «فتح التالي». «الإرسال التلقائي» يفتح العميل التالي كل عدد ثوانٍ في نفس النافذة (اضغط إرسال في واتساب خلال المدة).
+          واتساب لا يسمح للمواقع بالضغط على «إرسال» نيابةً عنك ولا بإرفاق صورة عبر الرابط. الإرسال لأعداد كبيرة لمن لا يعرف رقمك قد يعرّض الرقم للحظر.</p>
+        </div>
+      </div>
     </div>
   </main></section>
 
@@ -558,8 +620,8 @@
   <!-- ================= دفتر المطعم (مسئول المطعم) ================= -->
   <section class="view" id="v-branch">
   <div class="bar" id="brPeriods">
-    <button class="chip" data-p="today">اليوم</button><button class="chip" data-p="yesterday">أمس</button><button class="chip" data-p="week">7 أيام</button>
-    <button class="chip on" data-p="month">هذا الشهر</button><button class="chip" data-p="lastmonth">الشهر الماضي</button><button class="chip" data-p="year">هذه السنة</button><button class="chip" data-p="all">الكل</button><button class="chip" data-p="custom">فترة / يوم</button>
+    <button class="chip on" data-p="today">اليوم</button><button class="chip" data-p="yesterday">أمس</button><button class="chip" data-p="week">7 أيام</button>
+    <button class="chip" data-p="month">هذا الشهر</button><button class="chip" data-p="lastmonth">الشهر الماضي</button><button class="chip" data-p="year">هذه السنة</button><button class="chip" data-p="all">الكل</button><button class="chip" data-p="custom">فترة / يوم</button>
     <span id="brCustom" class="hidden"><input type="date" id="brFrom"> ← <input type="date" id="brTo"></span>
     <span style="flex:1"></span><button class="btn sm ghost" id="brReload">⟳</button>
   </div>
@@ -1444,6 +1506,7 @@ function showView(v) {
   if (typeof canView === "function" && !canView(v)) { toast("هذه الشاشة غير مسموحة لك"); return; }
   view = v;
   navSync(v);
+  const _prevV = window._brPrevV; window._brPrevV = undefined;
   const BOOKV = { bank: "branch", bankrep: "branchrep", bankimp: "branchimp" };
   const sec = REP_GROUP[v] ? "center" : (BOOKV[v] || v);
   document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + sec));
@@ -1460,11 +1523,14 @@ function showView(v) {
   }
   if (["branch", "branchrep", "branchimp", "bank", "bankrep", "bankimp"].includes(v)) {
     brSetBook(v.startsWith("bank") ? "inma" : "cash");
+    if ((v === "branch" || v === "bank") && _prevV !== v) brResetToday();
+    window._brPrevV = v;
     if (sec === "branch") loadBranch();
     if (sec === "branchrep") loadBranchRep();
     if (sec === "branchimp") { initBranch(); if (!bp("import")) $("brPreview").innerHTML = '<div class="empty">ليس لديك صلاحية الاستيراد</div>'; }
   }
   if (v === "customers") loadCustomers();
+  if (v === "cuwa") waInit(); else if (typeof waStop === "function" && waTimer) waStop();
   if (v === "suppliers") loadSuppliers();
   if (v === "stock") loadStockView();
   if (v === "acc") loadAccounts();
@@ -2245,6 +2311,7 @@ async function selectReport(key, autoRun) {
     h += `<select class="fld" id="rpProduct"><option value="">— اختر الصنف —</option>${(catalog ? catalog.prods : []).map(p => `<option>${esc(p.name_ar)}</option>`).join("")}</select>`;
   }
   if (extra === "years") h += `<label style="font-weight:700">قارن بآخر <select class="fld" id="rpYears">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 3 ? "selected" : ""}>${n}</option>`).join("")}</select> سنوات</label>`;
+  if (extra === "years" || extra === "basis") h += `<label style="font-weight:700">أساس المقارنة <select class="fld" id="rpBasis" title="بداية تطبيقات التوصيل كانت تُسجل بأسعار المطعم — قارن بالمحصّل فعلاً">${Object.entries(LR_BASIS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
   if (extra === "emp") { try { await hrEnsure(); } catch (e) {} h += `<select class="fld" id="rpEmp"><option value="">— اختر الموظف —</option>${(hr ? hr.employees : []).map(e => `<option value="${e.id}">${esc(e.no)} — ${esc(e.name)}${e.active ? "" : " (موقوف)"}</option>`).join("")}</select>`; }
   if (extra === "account") { await ensureAccounts(); h += `<input class="fld" id="rpAccount" list="dlAccAll" placeholder="الحساب: اكتب الكود أو الاسم" style="min-width:280px">`; }
   if (extra === "level") h += `<select class="fld" id="rpLevel"><option value="1">المستوى 1</option><option value="2">المستوى 2</option><option value="3">المستوى 3</option><option value="4" selected>كل المستويات</option></select><label style="font-weight:600"><input type="checkbox" id="rpZero" checked> إخفاء الأصفار</label>`;
@@ -2265,6 +2332,7 @@ function centerParams() {
   if (r[3] === "at") p.at = $("rpAt").value;
   else [p.from, p.to] = periodRange(rcPeriod, $("rpFrom").value, $("rpTo").value);
   if (r[4] === "years") p.years = Number($("rpYears").value);
+  if (r[4] === "years" || r[4] === "basis") p.basis = $("rpBasis").value;
   if (r[4] === "product") { p.product = $("rpProduct").value; if (!p.product) throw new Error("اختر الصنف"); }
   if (r[4] === "emp") { p.emp_id = Number($("rpEmp").value); if (!p.emp_id) throw new Error("اختر الموظف"); }
   if (r[4] === "account") { p.code = accCodeFrom($("rpAccount").value); if (!p.code) throw new Error("اختر الحساب"); }
@@ -3801,55 +3869,86 @@ $("prLow").onclick = () => {
   prForm(null, low.map(i => ({ material_id: i.id, name: i.name, category: i.category, unit: i.unit, qty: Math.max(1, n2(i.min) * 2 - n2(i.qty)), current: n2(i.qty), note: "" })));
 };
 async function prForm(r, preset) {
+  // طلب الشراء بنفس آلية الجرد: كل الأصناف ظاهرة حسب القسم، وتُكتب الكمية مقابل كل صنف مباشرة
   if (!suppliers.length) await loadSuppliers().catch(() => {});
-  let lines = r ? prData.lines.filter(l => l.req_id === r.id).map(l => Object.assign({}, l)) : (preset || []);
   const mats = inv.items.filter(i => i.src === "M");
+  const sel = {}; // material_id → { qty, unit }
+  const extra = []; // سطور قديمة لأصناف لم تعد في القائمة
+  const src = r ? prData.lines.filter(l => l.req_id === r.id) : (preset || []);
+  src.forEach(l => { if (mats.some(m => m.id === l.material_id)) sel[l.material_id] = { qty: n2(l.qty), unit: l.unit }; else extra.push(Object.assign({}, l)); });
+  const cats = [...new Set(mats.map(m => m.category || "عام"))];
   openDlg(r ? `🛒 طلب شراء رقم ${r.id}` : "🛒 طلب شراء جديد", `<div class="form">
     <div><label>التاريخ</label><input class="fld" type="date" id="prDay" value="${r ? r.day : iso(businessToday())}"></div>
     <div><label>المورد (اختياري)</label><select class="fld" id="prSup"><option value="0">— مسئول المشتريات —</option>${suppliers.filter(s => s.is_active).map(s => `<option value="${s.supplier_id}" ${r && r.supplier_id === s.supplier_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
-    <div class="full"><label>إضافة صنف</label><input class="fld" id="prAdd" list="dlMats" placeholder="اكتب اسم الصنف ثم اختره"></div>
-    <div class="full"><div class="scroll" id="prLines"></div></div>
+    <div class="full pr-tools"><input class="fld" type="search" id="prFind" placeholder="🔍 بحث سريع في الأصناف (اختياري)">
+      <select class="fld" id="prCat"><option value="">كل الأقسام</option>${cats.map(c => `<option>${esc(c)}</option>`).join("")}</select>
+      <label class="pr-only"><input type="checkbox" id="prOnly"> المطلوب فقط</label></div>
+    <div class="full"><div class="scroll pr-list" id="prLines"></div></div>
+    <div class="full pr-total" id="prTotalBar"></div>
     <div class="full"><label>ملاحظات</label><input class="fld" id="prNote" value="${esc(r ? r.note : "")}"></div></div>
     <div class="actions"><button class="btn green" id="prSave">💾 حفظ</button><button class="btn" id="prWa">📲 إرسال واتساب</button><button class="btn ghost" id="prPrint">🖨 طباعة / PDF</button>
-      ${r ? `<select class="fld" id="prStatus" style="max-width:220px" title="حالة الطلب">${[["محفوظ", "💾 محفوظ"], ["مرسل", "✔ مرسل"], ["مستلم", "📦 تم الاستلام"], ["مسودة", "✎ مسودة"]].map(([v, t]) => `<option value="${v}" ${(r.status || "مسودة") === v ? "selected" : ""}>${t}</option>`).join("")}</select><button class="btn red" id="prDel">🗑 حذف</button>` : ""}</div>
-    <datalist id="dlMats">${mats.map(m => `<option value="${esc(m.name)}">${esc(m.category)}</option>`).join("")}</datalist>`);
-  // مجموع الكمية لكل وحدة: "12 كجم + 3 كرتون"
+      ${r ? `<select class="fld" id="prStatus" style="max-width:220px" title="حالة الطلب">${[["محفوظ", "💾 محفوظ"], ["مرسل", "✔ مرسل"], ["مستلم", "📦 تم الاستلام"], ["مسودة", "✎ مسودة"]].map(([v, t]) => `<option value="${v}" ${(r.status || "مسودة") === v ? "selected" : ""}>${t}</option>`).join("")}</select><button class="btn red" id="prDel">🗑 حذف</button>` : ""}</div>`);
+  $("dlg").classList.add("wide");
+  const lines = () => mats.filter(m => sel[m.id] && n2(sel[m.id].qty) > 0)
+    .map(m => ({ material_id: m.id, name: m.name, category: m.category || "عام", unit: sel[m.id].unit || m.unit, qty: n2(sel[m.id].qty), current: n2(m.qty), note: "" }))
+    .concat(extra.filter(l => n2(l.qty) > 0));
   const qtySum = ls => { const m = {}; ls.forEach(l => { const u = (l.unit || "").trim(); m[u] = (m[u] || 0) + n2(l.qty); }); return Object.entries(m).map(([u, q]) => fmtQ(q) + (u ? " " + u : "")).join(" + "); };
-  const groups = () => [...new Set(lines.map(l => l.category))].map(c => ({ c, ls: lines.filter(l => l.category === c && n2(l.qty) > 0) }));
-  const paint = () => {
-    const byCat = [...new Set(lines.map(l => l.category))];
-    let no = 0;
-    $("prLines").innerHTML = lines.length ? "<table><tr><th>م</th><th>الصنف</th><th class=\"hm\">الرصيد</th><th>الكمية</th><th>الوحدة</th><th></th></tr>" +
-      byCat.map(c => { no = 0; const ls = lines.filter(l => l.category === c); return `<tr class="h"><td colspan="6"><b>${esc(c || "عام")}</b> — ${ls.length} صنف • مجموع الكمية: <b data-sum="${esc(c)}">${qtySum(ls)}</b></td></tr>` + lines.map((l, i) => l.category !== c ? "" : `<tr><td class="n">${++no}</td><td>${esc(l.name)}</td><td class="n hm">${fmtQ(l.current)}</td>
-        <td><input class="fld" type="number" step="0.5" min="0" style="width:90px" data-q="${i}" value="${n2(l.qty)}"></td>
-        <td><select class="fld" data-u="${i}" style="min-width:96px">${unitOpts(l.unit)}</select></td><td><button class="btn sm red" data-x="${i}">✕</button></td></tr>`).join(""); }).join("") +
-        `<tr class="h"><td colspan="6"><b>✅ إجمالي الأصناف: <span id="prTotal">${lines.length}</span> صنف في ${byCat.length} قسم</b></td></tr></table>`
-      : '<div class="empty">أضف الأصناف المطلوبة</div>';
-    const resum = () => $("prLines").querySelectorAll("[data-sum]").forEach(b => b.textContent = qtySum(lines.filter(l => l.category === b.dataset.sum)));
-    $("prLines").querySelectorAll("[data-q]").forEach(inp => inp.oninput = () => { lines[Number(inp.dataset.q)].qty = Number(inp.value || 0); resum(); });
-    $("prLines").querySelectorAll("[data-u]").forEach(sel => sel.onchange = () => { lines[Number(sel.dataset.u)].unit = sel.value; resum(); });
-    $("prLines").querySelectorAll("[data-x]").forEach(b => b.onclick = () => { lines.splice(Number(b.dataset.x), 1); paint(); });
+  const groups = () => { const ls = lines(); return [...new Set(ls.map(l => l.category))].map(c => ({ c, ls: ls.filter(l => l.category === c) })); };
+  // الجدول يُبنى مرة واحدة؛ البحث والفلترة تُخفي الصفوف فقط (حتى لا يضيع المؤشر أثناء الكتابة)
+  let h = '<table class="pr-tbl"><tr><th>الصنف</th><th>الرصيد</th><th>الكمية المطلوبة</th><th>الوحدة</th></tr>';
+  for (const c of cats) {
+    const ms = mats.filter(m => (m.category || "عام") === c);
+    h += `<tr class="h" data-cat="${esc(c)}"><td colspan="4"><b>${esc(c)}</b> <span class="note" data-csum="${esc(c)}"></span></td></tr>`;
+    h += ms.map(m => { const s = sel[m.id], low = n2(m.qty) < 0 || (n2(m.min) > 0 && n2(m.qty) <= n2(m.min));
+      return `<tr data-m="${m.id}" data-c="${esc(c)}" data-n="${esc(m.name)}" class="${s && n2(s.qty) > 0 ? "picked" : ""}"><td>${esc(m.name)}${low ? ' <span class="tag red">منخفض</span>' : ""}</td>
+        <td class="n" style="color:${n2(m.qty) < 0 ? "var(--red)" : "inherit"}">${fmtQ(m.qty)}</td>
+        <td><input class="fld pr-q" type="number" step="0.5" min="0" inputmode="decimal" data-q="${m.id}" value="${s && n2(s.qty) > 0 ? n2(s.qty) : ""}" placeholder="0"></td>
+        <td><select class="fld pr-u" data-u="${m.id}">${unitOpts(s && s.unit || m.unit)}</select></td></tr>`; }).join("");
+  }
+  if (extra.length) h += `<tr class="h"><td colspan="4"><b>أصناف أخرى في الطلب</b></td></tr>` + extra.map((l, i) => `<tr data-x="${i}" class="picked"><td>${esc(l.name)}</td><td class="hm"></td>
+    <td><input class="fld pr-q" type="number" step="0.5" min="0" data-xq="${i}" value="${n2(l.qty)}"></td><td>${esc(l.unit || "")}</td></tr>`).join("");
+  $("prLines").innerHTML = mats.length || extra.length ? h + "</table>" : '<div class="empty">لا توجد مواد في المخزون — أضفها من شاشة المخزون في البرنامج</div>';
+  const totals = () => {
+    const gs = groups(), n = gs.reduce((a, g) => a + g.ls.length, 0);
+    $("prTotalBar").innerHTML = n ? `✅ المطلوب: <b>${n}</b> صنف في ${gs.length} قسم` : '<span class="note">اكتب الكمية المطلوبة أمام كل صنف — الأصناف الفارغة لا تدخل في الطلب</span>';
+    $("prLines").querySelectorAll("[data-csum]").forEach(b => { const g = gs.find(x => x.c === b.dataset.csum); b.textContent = g ? `— ${g.ls.length} صنف • ${qtySum(g.ls)}` : ""; });
   };
-  paint();
-  $("prAdd").onchange = () => {
-    const m = mats.find(x => x.name === $("prAdd").value.trim());
-    if (!m) return;
-    if (!lines.some(l => l.material_id === m.id)) lines.push({ material_id: m.id, name: m.name, category: m.category, unit: m.unit, qty: 1, current: n2(m.qty), note: "" });
-    $("prAdd").value = ""; paint();
+  const filter = () => {
+    const q = $("prFind").value.trim(), c = $("prCat").value, only = $("prOnly").checked;
+    const vis = {};
+    $("prLines").querySelectorAll("tr[data-m]").forEach(tr => {
+      const ok = (!c || tr.dataset.c === c) && (!q || tr.dataset.n.includes(q)) && (!only || tr.classList.contains("picked"));
+      tr.style.display = ok ? "" : "none"; if (ok) vis[tr.dataset.c] = 1;
+    });
+    $("prLines").querySelectorAll("tr.h[data-cat]").forEach(tr => tr.style.display = vis[tr.dataset.cat] ? "" : "none");
   };
+  $("prLines").querySelectorAll("[data-q]").forEach(inp => {
+    inp.oninput = () => { const id = Number(inp.dataset.q), m = mats.find(x => x.id === id), v = Number(inp.value || 0);
+      sel[id] = Object.assign(sel[id] || { unit: m.unit }, { qty: v }); inp.closest("tr").classList.toggle("picked", v > 0); totals(); };
+    // Enter ينقل للصنف التالي الظاهر
+    inp.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault();
+      const all = [...$("prLines").querySelectorAll("input.pr-q")].filter(x => x.closest("tr").style.display !== "none"), i = all.indexOf(inp);
+      if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } };
+  });
+  $("prLines").querySelectorAll("[data-xq]").forEach(inp => inp.oninput = () => { extra[Number(inp.dataset.xq)].qty = Number(inp.value || 0); inp.closest("tr").classList.toggle("picked", Number(inp.value) > 0); totals(); });
+  $("prLines").querySelectorAll("[data-u]").forEach(s => s.onchange = () => { const id = Number(s.dataset.u); sel[id] = Object.assign(sel[id] || { qty: 0 }, { unit: s.value }); totals(); });
+  $("prFind").oninput = filter; $("prCat").onchange = filter; $("prOnly").onchange = filter;
+  if (r) { $("prOnly").checked = true; filter(); }
+  totals();
   const text = () => {
-    const gs = groups().filter(g => g.ls.length), all = gs.reduce((a, g) => a + g.ls.length, 0);
+    const gs = groups(), all = gs.reduce((a, g) => a + g.ls.length, 0);
     return `🛒 *طلب شراء${r ? " رقم " + r.id : ""}* — مطعم غاوي سمك\n📅 ${$("prDay").value}\n` +
       gs.map(g => `\n📦 *${g.c || "عام"}* — ${g.ls.length} صنف • مجموع الكمية: ${qtySum(g.ls)}\n` + g.ls.map((l, i) => `${i + 1}. ${l.name} — *${fmtQ(l.qty)}* ${l.unit || ""}`).join("\n")).join("\n") +
       (gs.length > 1 ? "\n\n📋 *ملخص الأقسام*\n" + gs.map(g => `• ${g.c || "عام"}: ${g.ls.length} صنف — ${qtySum(g.ls)}`).join("\n") : "") +
       `\n\n✅ *إجمالي الأصناف: ${all}* في ${gs.length} قسم` + ($("prNote").value.trim() ? `\n📝 ${$("prNote").value.trim()}` : "") + "\nنرجو التأكيد وموعد التوريد 🙏";
   };
   $("prSave").onclick = async () => {
-    const payload = { id: r ? r.id : 0, day: $("prDay").value, supplier_id: Number($("prSup").value), note: $("prNote").value.trim(), lines: lines.filter(l => n2(l.qty) > 0) };
-    if (!payload.lines.length) { toast("أضف صنفاً بكمية"); return; }
+    const payload = { id: r ? r.id : 0, day: $("prDay").value, supplier_id: Number($("prSup").value), note: $("prNote").value.trim(), lines: lines() };
+    if (!payload.lines.length) { toast("اكتب الكمية المطلوبة لصنف واحد على الأقل"); return; }
     if (await send({ kind: "pr.save", payload })) $("dlg").close();
   };
   $("prWa").onclick = async () => {
+    if (!lines().length) { toast("اكتب الكمية المطلوبة لصنف واحد على الأقل"); return; }
     let phone = "";
     const sup = suppliers.find(s => s.supplier_id === Number($("prSup").value));
     if (sup && sup.phone) phone = sup.phone;
@@ -3860,7 +3959,7 @@ async function prForm(r, preset) {
   };
   $("prPrint").onclick = () => printReport(repFromRows("طلب شراء" + (r ? " رقم " + r.id : ""), $("prDay").value + (sup => sup ? " • " + sup.name : "")(suppliers.find(s => s.supplier_id === Number($("prSup").value))),
     ["م", "القسم", "الصنف", "الكمية", "الوحدة"],
-    groups().filter(g => g.ls.length).flatMap(g => [...g.ls.map((l, i) => [i + 1, g.c, l.name, fmtQ(l.qty), l.unit]), ["", g.c, `مجموع ${g.c || "القسم"} (${g.ls.length} صنف)`, qtySum(g.ls), ""]])
+    groups().flatMap(g => [...g.ls.map((l, i) => [i + 1, g.c, l.name, fmtQ(l.qty), l.unit]), ["", g.c, `مجموع ${g.c || "القسم"} (${g.ls.length} صنف)`, qtySum(g.ls), ""]])
       .concat([["", "", `✅ إجمالي الأصناف: ${groups().reduce((a, g) => a + g.ls.length, 0)}`, "", ""]]), []));
   if ($("prStatus")) $("prStatus").onchange = async () => {
     const st = $("prStatus").value, sup = suppliers.find(s => s.supplier_id === Number($("prSup").value));
@@ -3868,7 +3967,6 @@ async function prForm(r, preset) {
   };
   if ($("prDel")) $("prDel").onclick = async () => { if (confirm(`حذف طلب الشراء رقم ${r.id}؟`) && await send({ kind: "pr.delete", payload: { id: r.id } })) $("dlg").close(); };
 }
-
 
 // ---------------------------------------------------------------- الوحدات وتقرير طلبات الشراء
 function unitOpts(cur) {
@@ -4869,7 +4967,7 @@ function brSetBook(b) {
   $("brPreview").innerHTML = ""; $("brImport").classList.add("hidden"); $("brFile").value = "";
 }
 const BR_ST = { pending: ['⏳ بانتظار المراجعة', "amber"], approved: ["✔ معتمد", "green"], rejected: ["✖ مرفوض", "red"] };
-let brrRun = null, brrEnd = "", brDocs = {}, brRows = [], brCats = [], brLearn = {}, brDescs = [], brPeriod = "month", brrPeriod = "month", brSel = new Set(), brInited = false, brMetaAt = 0, brrRows = [];
+let brrRun = null, brrEnd = "", brDocs = {}, brRows = [], brCats = [], brLearn = {}, brDescs = [], brPeriod = "today", brrPeriod = "month", brSel = new Set(), brInited = false, brMetaAt = 0, brrRows = [];
 const brErr = e => (e && /\bbook\b|\bdir\b|ref_no|entry_time/.test(e.message || "")) ? "دفتر البنك غير مفعّل — شغّل ملف SQL رقم 19 (19_books_bank.sql) في Supabase ← SQL Editor" : (e && /invoice_no|doc_ref/.test(e.message || "")) ? "أعمدة جديدة غير موجودة — شغّل ملف SQL رقم 18 (18_branch_invoice.sql) في Supabase ← SQL Editor" : (e && (e.code === "42P01" || e.code === "PGRST205" || /branch_/.test(e.message || ""))) ? "جداول دفتر المطعم غير موجودة — شغّل ملف SQL رقم 15 (15_branch_ledger.sql) في Supabase ← SQL Editor" : (e && e.message || String(e));
 const brBoss = () => bp("approve");
 const brCanCls = () => bp("approve") || bp("cats");
@@ -4887,6 +4985,12 @@ function brRange(p, fromEl, toEl) {
     case "custom": { const a = $(fromEl).value || d(0), b = $(toEl).value || a; return a <= b ? [a, b] : [b, a]; }
     default: return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), d(0)];
   }
+}
+// عند فتح دفتر المطعم أو البنك: يبدأ دائماً على «اليوم»
+function brResetToday() {
+  brPeriod = "today";
+  document.querySelectorAll("#brPeriods .chip").forEach(x => x.classList.toggle("on", x.dataset.p === "today"));
+  if ($("brCustom")) $("brCustom").classList.add("hidden");
 }
 function brChips(barId, customId, fromId, toId, get, set, reload) {
   document.querySelectorAll(`#${barId} .chip`).forEach(b => b.onclick = () => {
@@ -5426,7 +5530,7 @@ const PERM_TREE = [
 ];
 const PERM_INDEX = {}; PERM_TREE.forEach(([g, items]) => items.forEach(x => PERM_INDEX[x[0]] = x));
 // الشاشة ← المفاتيح التي تفتحها في النظام الجديد
-const VIEW_REQ = { inv: ["inv.pr", "inv.count"], branch: ["branch.view"], branchrep: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
+const VIEW_REQ = { inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
 const isV2 = () => (me.perms || []).includes("_v2");
 // تحويل صلاحيات مستخدم قديم إلى مفاتيح النظام الجديد (لتعبئة النموذج)
 function permsToV2(perms) {
@@ -5471,7 +5575,7 @@ const REP_GROUP = {
 };
 let rcFilter = "rep_sales";
 const LOCAL_REPORTS = [
-  ["local:compare", "📈 مقارنة بالفترة السابقة", "المبيعات والطلبات والمصروفات مقارنة بنفس طول الفترة السابقة (البرنامجين)", "month"],
+  ["local:compare", "📈 مقارنة بالفترة السابقة", "المبيعات والطلبات والمصروفات مقارنة بنفس طول الفترة السابقة (البرنامجين) — يمكن المقارنة بالنقدي والشبكة فقط", "month", "basis"],
   ["local:yoy", "📅 مقارنة بنفس الفترة من السنوات السابقة", "نسبة النمو والاتجاه العام: نفس التواريخ في كل سنة سابقة (البرنامجين + الدفتر)", "month", "years"],
   ["local:weekday", "📆 أداء أيام الأسبوع", "متوسط مبيعات كل يوم من أيام الأسبوع — لتخطيط العمالة والمشتريات", "quarter"],
   ["local:monthly", "📊 الاتجاه الشهري", "مبيعات كل شهر للبرنامجين والمصروفات والنمو", "year"],
@@ -5492,11 +5596,37 @@ async function lrSales(f, t) {
     all(() => sb.from("v_daily_summary").select("*").gte("business_date", f).lte("business_date", t)),
     all(() => sb.from("apex_daily").select("day,summary").gte("day", f).lte("day", t)).catch(() => [])
   ]);
-  const days = {}, D = d => days[d] || (days[d] = { pos: 0, posN: 0, apex: 0, apexN: 0, cash: 0, card: 0 });
-  pos.forEach(r => { const x = D(r.business_date); x.pos += lrNum(r.total); x.posN += lrNum(r.orders_count); x.cash += lrNum(r.cash); x.card += lrNum(r.network); });
+  const days = {}, D = d => days[d] || (days[d] = { pos: 0, posN: 0, apex: 0, apexN: 0, cash: 0, card: 0, dir: 0, dirN: 0, app: 0, appN: 0 });
+  pos.forEach(r => { const x = D(r.business_date); x.pos += lrNum(r.total); x.posN += lrNum(r.orders_count); x.cash += lrNum(r.cash); x.card += lrNum(r.network);
+    x.dir += lrNum(r.total); x.dirN += lrNum(r.orders_count); });
   apex.forEach(r => { const s = apFix(r.summary || {}), x = D(r.day); x.apex += lrNum(s.sales); x.apexN += lrNum(s.count);
-    Object.entries(s.pay || {}).forEach(([k, v]) => { if (/نقد/.test(k)) x.cash += lrNum(v); else if (/شبك|مدى/.test(k)) x.card += lrNum(v); }); });
+    Object.entries(s.pay || {}).forEach(([k, v]) => { if (/نقد/.test(k)) x.cash += lrNum(v); else if (/شبك|مدى|فيزا|ماستر|بطاق/.test(k)) x.card += lrNum(v); });
+    // القنوات: محلي/سفري/طاولات/توصيل المطعم = مبيعات مباشرة • غير ذلك = شركات التوصيل (التطبيقات)
+    const ch = Object.entries(s.chan || {});
+    if (ch.length) ch.forEach(([k, v]) => { const n = lrNum(Array.isArray(v) ? v[0] : 0), a = lrNum(Array.isArray(v) ? v[1] : v);
+      if (LR_DIRECT.test(k.trim())) { x.dir += a; x.dirN += n; } else { x.app += a; x.appN += n; } });
+    else { x.dir += lrNum(s.sales); x.dirN += lrNum(s.count); } });
   return { days, apex };
+}
+const LR_DIRECT = /^(محلي|سفري|محلي \/ سفري|طاولات|توصيل)$/;
+// أساس المقارنة: all = كل المبيعات • cashcard = النقدي + الشبكة فقط (المحصّل فعلاً) • direct = مبيعات المطعم بدون شركات التوصيل
+const LR_BASIS = { all: "كل المبيعات", cashcard: "النقدي + الشبكة فقط", direct: "مبيعات المطعم المباشرة (بدون شركات التوصيل)" };
+const lrBasisOf = b => LR_BASIS[b] ? b : "all";
+const lrDayVal = (x, b) => b === "cashcard" ? x.cash + x.card : b === "direct" ? x.dir : x.pos + x.apex;
+function lrAgg(S, b) {
+  const o = Object.values(S.days).reduce((o, x) => { o.pos += x.pos; o.apex += x.apex; o.n += x.posN + x.apexN; o.cash += x.cash; o.card += x.card;
+    o.dir += x.dir; o.dirN += x.dirN; o.app += x.app; o.appN += x.appN; if (lrDayVal(x, b) > 0) o.days++; return o; },
+    { pos: 0, apex: 0, n: 0, cash: 0, card: 0, dir: 0, dirN: 0, app: 0, appN: 0, days: 0 });
+  o.all = o.pos + o.apex; o.other = Math.max(0, o.all - o.cash - o.card);
+  o.tot = b === "cashcard" ? o.cash + o.card : b === "direct" ? o.dir : o.all;
+  o.cnt = b === "cashcard" ? null : b === "direct" ? o.dirN : o.n;
+  return o;
+}
+function lrBasisRows(row, a, b) { // صفوف التفصيل المشتركة: طرق الدفع والقنوات
+  return [row("💵 نقدي", a.cash, b.cash), row("💳 شبكة", a.card, b.card), row("نقدي + شبكة", a.cash + a.card, b.cash + b.card),
+    row("🧾 آجل / تطبيقات (غير محصّل بالمطعم)", a.other, b.other),
+    row("🏪 مبيعات المطعم المباشرة", a.dir, b.dir), row("طلبات المطعم المباشرة", a.dirN, b.dirN),
+    row("🛵 شركات التوصيل (التطبيقات)", a.app, b.app), row("طلبات التطبيقات", a.appN, b.appN)];
 }
 async function lrLedger(f, t) {
   const q = book => all(() => { let x = sb.from("branch_ledger").select("entry_date,kind,description,item,category,amount,status").gte("entry_date", f).lte("entry_date", t); return book ? x.eq("book", "cash") : x; });
@@ -5525,28 +5655,31 @@ async function localReport(key, p) {
   if (key === "local:compare") {
     const [pf, pt] = lrPrev(f, t);
     const [A, B, LA, LB] = await Promise.all([lrSales(f, t), lrSales(pf, pt), lrLedger(f, t), lrLedger(pf, pt)]);
-    const agg = S => Object.values(S.days).reduce((o, x) => { o.pos += x.pos; o.apex += x.apex; o.n += x.posN + x.apexN; o.cash += x.cash; o.card += x.card; return o; }, { pos: 0, apex: 0, n: 0, cash: 0, card: 0 });
-    const a = agg(A), b = agg(B), le = L => L.filter(r => r.kind === "expense").reduce((s, r) => s + lrNum(r.amount), 0);
+    const B0 = lrBasisOf(p.basis);
+    const a = lrAgg(A, B0), b = lrAgg(B, B0), le = L => L.filter(r => r.kind === "expense").reduce((s, r) => s + lrNum(r.amount), 0);
     const ea = le(LA), eb = le(LB);
     const row = (n, x, y) => [n, r2(x), r2(y), r2(x - y), lrPct(x, y) + "%"];
-    const rows = [row("مبيعات غاوي سمك", a.pos, b.pos), row("مبيعات Apex", a.apex, b.apex), row("الإجمالي", a.pos + a.apex, b.pos + b.apex), row("عدد الطلبات", a.n, b.n),
-      row("متوسط الطلب", a.n ? (a.pos + a.apex) / a.n : 0, b.n ? (b.pos + b.apex) / b.n : 0), row("نقدي", a.cash, b.cash), row("شبكة", a.card, b.card), row("مصروفات الدفتر", ea, eb),
-      row("الصافي بعد مصروفات الدفتر", a.pos + a.apex - ea, b.pos + b.apex - eb)];
-    const ch = lrPct(a.pos + a.apex, b.pos + b.apex);
-    return Object.assign(base, { summary: `المبيعات ${ch >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(ch)}% مقارنة بالفترة السابقة (${pf} ← ${pt})`, ok: ch >= 0,
-      tables: [lrT("المقارنة", ["البند", "الفترة الحالية", "الفترة السابقة", "الفرق", "التغير"], [false, true, true, true, true], rows, rows.map((r, i) => i === 2 ? "T" : ""))] });
+    const rows = [row("📊 الإجمالي — " + LR_BASIS[B0], a.tot, b.tot)];
+    if (a.cnt !== null) rows.push(row("عدد الطلبات", a.cnt, b.cnt), row("متوسط الطلب", a.cnt ? a.tot / a.cnt : 0, b.cnt ? b.tot / b.cnt : 0));
+    rows.push(row("متوسط المبيعات اليومي", a.days ? a.tot / a.days : 0, b.days ? b.tot / b.days : 0), row("مصروفات الدفتر", ea, eb), row("الصافي بعد مصروفات الدفتر", a.tot - ea, b.tot - eb));
+    const det = [row("مبيعات غاوي سمك", a.pos, b.pos), row("مبيعات Apex", a.apex, b.apex), row("كل المبيعات", a.all, b.all), row("عدد كل الطلبات", a.n, b.n), ...lrBasisRows(row, a, b)];
+    const ch = lrPct(a.tot, b.tot);
+    const cols = ["البند", "الفترة الحالية", "الفترة السابقة", "الفرق", "التغير"], nm = [false, true, true, true, true];
+    return Object.assign(base, { sub: base.sub + " • الأساس: " + LR_BASIS[B0], summary: `${LR_BASIS[B0]} ${ch >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(ch)}% مقارنة بالفترة السابقة (${pf} ← ${pt})`, ok: ch >= 0,
+      tables: [lrT("المقارنة — " + LR_BASIS[B0], cols, nm, rows, rows.map((r, i) => i === 0 ? "T" : "")), lrT("💳 التفصيل: البرنامجان وطرق الدفع والقنوات", cols, nm, det, det.map((r, i) => i === 2 ? "T" : ""))] });
   }
   if (key === "local:yoy") {
     const N = Math.max(1, Math.min(6, Number(p.years) || 3));
     const shift = (d, k) => { const [y, m, dd] = d.split("-").map(Number), last = new Date(y - k, m, 0).getDate(); return `${y - k}-${String(m).padStart(2, "0")}-${String(Math.min(dd, last)).padStart(2, "0")}`; };
     const periods = Array.from({ length: N + 1 }, (_, k) => ({ k, y: Number(f.slice(0, 4)) - k, f: shift(f, k), t: shift(t, k) }));
     const data = await Promise.all(periods.map(async P => { const [S, L] = await Promise.all([lrSales(P.f, P.t), lrLedger(P.f, P.t)]); return { P, S, L }; }));
+    const B0 = lrBasisOf(p.basis);
     const yrs = data.map(({ P, S, L }) => {
-      const o = { label: P.f.slice(0, 4) === P.t.slice(0, 4) ? String(P.y) : `${P.f.slice(0, 4)}/${P.t.slice(2, 4)}`, pos: 0, apex: 0, n: 0, cash: 0, card: 0, days: 0, exp: 0, months: {} };
-      Object.entries(S.days).forEach(([d, x]) => { o.pos += x.pos; o.apex += x.apex; o.n += x.posN + x.apexN; o.cash += x.cash; o.card += x.card; if (x.pos + x.apex > 0) o.days++;
-        const mk = d.slice(5, 7); o.months[mk] = (o.months[mk] || 0) + x.pos + x.apex; });
+      const o = lrAgg(S, B0);
+      o.label = P.f.slice(0, 4) === P.t.slice(0, 4) ? String(P.y) : `${P.f.slice(0, 4)}/${P.t.slice(2, 4)}`; o.months = {};
+      Object.entries(S.days).forEach(([d, x]) => { const mk = d.slice(5, 7); o.months[mk] = (o.months[mk] || 0) + lrDayVal(x, B0); });
       o.exp = L.filter(r => r.kind === "expense").reduce((s2, r) => s2 + lrNum(r.amount), 0);
-      o.tot = o.pos + o.apex; o.has = o.tot > 0; return o;
+      o.has = o.all > 0; return o;
     });
     const withData = yrs.filter(y => y.has);
     const cagr = (a, b, n) => a > 0 && b > 0 && n > 0 ? Math.round(1000 * (Math.pow(a / b, 1 / n) - 1)) / 10 : "—";
@@ -5556,16 +5689,19 @@ async function localReport(key, p) {
       const cur = fn(yrs[0]), prev = yrs[1] && yrs[1].has ? fn(yrs[1]) : null, old = oldestIdx ? fn(yrs[oldestIdx]) : null;
       return [name, ...vals, !prev ? "—" : lrPct(cur, prev), oldestIdx ? cagr(cur, old, oldestIdx) : "—"];
     };
-    const rows = [
-      metric("مبيعات غاوي سمك", y => y.pos), metric("مبيعات Apex", y => y.apex), metric("الإجمالي", y => y.tot), metric("عدد الطلبات", y => y.n),
-      metric("متوسط الطلب", y => y.n ? y.tot / y.n : 0), metric("متوسط المبيعات اليومي", y => y.days ? y.tot / y.days : 0), metric("أيام البيع", y => y.days),
-      metric("نقدي", y => y.cash), metric("شبكة", y => y.card), metric("مصروفات الدفتر", y => y.exp), metric("الصافي بعد مصروفات الدفتر", y => y.tot - y.exp)];
+    const rows = [metric("📊 الإجمالي — " + LR_BASIS[B0], y => y.tot)];
+    if (B0 !== "cashcard") rows.push(metric("عدد الطلبات", y => y.cnt), metric("متوسط الطلب", y => y.cnt ? y.tot / y.cnt : 0));
+    rows.push(metric("متوسط المبيعات اليومي", y => y.days ? y.tot / y.days : 0), metric("أيام البيع", y => y.days), metric("مصروفات الدفتر", y => y.exp), metric("الصافي بعد مصروفات الدفتر", y => y.tot - y.exp));
     const cols = ["البند", ...yrs.map((y, i) => y.label + (i ? "" : " (الحالية)")), "النمو عن السنة السابقة %", "متوسط النمو السنوي %"];
     const num = cols.map((c, i) => i > 0);
-    const tables = [lrT(`نفس الفترة في كل سنة (${f.slice(5)} ← ${t.slice(5)})`, cols, num, rows, rows.map((r, i) => i === 2 ? "T" : ""))];
+    const tables = [lrT(`نفس الفترة في كل سنة (${f.slice(5)} ← ${t.slice(5)}) — ${LR_BASIS[B0]}`, cols, num, rows, rows.map((r, i) => i === 0 ? "T" : ""))];
+    const det = [metric("مبيعات غاوي سمك", y => y.pos), metric("مبيعات Apex", y => y.apex), metric("كل المبيعات", y => y.all), metric("عدد كل الطلبات", y => y.n),
+      metric("💵 نقدي", y => y.cash), metric("💳 شبكة", y => y.card), metric("نقدي + شبكة", y => y.cash + y.card), metric("🧾 آجل / تطبيقات (غير محصّل بالمطعم)", y => y.other),
+      metric("🏪 مبيعات المطعم المباشرة", y => y.dir), metric("طلبات المطعم المباشرة", y => y.dirN), metric("🛵 شركات التوصيل (التطبيقات)", y => y.app), metric("طلبات التطبيقات", y => y.appN)];
+    tables.push(lrT("💳 التفصيل: البرنامجان وطرق الدفع والقنوات", cols, num, det, det.map((r, i) => i === 2 ? "T" : "")));
     // تطور النمو سنة بسنة
-    const chain = yrs.map((y, i) => { const pr = yrs[i + 1]; return [y.label, y.has ? r2(y.tot) : "—", y.has && pr && pr.has ? r2(y.tot - pr.tot) : "—", y.has && pr && pr.has ? lrPct(y.tot, pr.tot) : "—", y.n || "—", y.days ? r2(y.tot / y.days) : "—"]; });
-    tables.push(lrT("📈 الاتجاه سنة بسنة", ["السنة", "إجمالي المبيعات", "الفرق عن التي قبلها", "النمو %", "الطلبات", "متوسط اليوم"], [false, true, true, true, true, true], chain));
+    const chain = yrs.map((y, i) => { const pr = yrs[i + 1]; return [y.label, y.has ? r2(y.tot) : "—", y.has && pr && pr.has ? r2(y.tot - pr.tot) : "—", y.has && pr && pr.has ? lrPct(y.tot, pr.tot) : "—", y.cnt === null ? "—" : y.cnt || "—", y.days ? r2(y.tot / y.days) : "—"]; });
+    tables.push(lrT("📈 الاتجاه سنة بسنة — " + LR_BASIS[B0], ["السنة", "المبيعات", "الفرق عن التي قبلها", "النمو %", "الطلبات", "متوسط اليوم"], [false, true, true, true, true, true], chain));
     const mks = [...new Set(yrs.flatMap(y => Object.keys(y.months)))].sort();
     if (mks.length > 1) {
       const mrows = mks.map(mk => [mk, ...yrs.map(y => y.months[mk] ? r2(y.months[mk]) : "—"), yrs[1] && yrs[1].months[mk] ? lrPct(yrs[0].months[mk] || 0, yrs[1].months[mk]) : "—"]);
@@ -5576,9 +5712,9 @@ async function localReport(key, p) {
     else {
       const g1 = yrs[1].has ? lrPct(yrs[0].tot, yrs[1].tot) : null, c = oldestIdx > 1 ? cagr(yrs[0].tot, yrs[oldestIdx].tot, oldestIdx) : null;
       const ups = yrs.slice(0, oldestIdx).filter((y, i) => y.tot >= yrs[i + 1].tot).length, trend = ups === oldestIdx ? "صاعد باستمرار 📈" : ups === 0 ? "هابط باستمرار 📉" : ups >= oldestIdx / 2 ? "صاعد في الغالب ↗" : "هابط في الغالب ↘";
-      summary = (g1 === null ? "" : `المبيعات ${g1 >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(g1)}% عن نفس الفترة من ${yrs[1].label}`) + (c !== null && c !== "—" ? ` • متوسط النمو السنوي ${c}% منذ ${yrs[oldestIdx].label}` : "") + ` • الاتجاه العام: ${trend}`;
+      summary = (g1 === null ? "" : `${LR_BASIS[B0]} ${g1 >= 0 ? "ارتفعت" : "انخفضت"} ${Math.abs(g1)}% عن نفس الفترة من ${yrs[1].label}`) + (c !== null && c !== "—" ? ` • متوسط النمو السنوي ${c}% منذ ${yrs[oldestIdx].label}` : "") + ` • الاتجاه العام: ${trend}`;
     }
-    return Object.assign(base, { sub: base.sub + ` • مقارنة بآخر ${N} ${N > 2 ? "سنوات" : "سنة"} بنفس التواريخ`, summary, ok: withData.length < 2 ? undefined : yrs[1].has ? yrs[0].tot >= yrs[1].tot : undefined, tables });
+    return Object.assign(base, { sub: base.sub + ` • مقارنة بآخر ${N} ${N > 2 ? "سنوات" : "سنة"} بنفس التواريخ • الأساس: ${LR_BASIS[B0]}`, summary, ok: withData.length < 2 ? undefined : yrs[1].has ? yrs[0].tot >= yrs[1].tot : undefined, tables });
   }
   if (key === "local:weekday") {
     const S = await lrSales(f, t), w = WD.map(() => ({ n: 0, s: 0, max: 0, maxD: "", o: 0 }));
@@ -6032,13 +6168,186 @@ function brParseBank(grid, learned) {
   return { rows: out, warn, bank: true };
 }
 
+// ---------------------------------------------------------------- 📣 إرسال العروض للعملاء عبر واتساب (من الموقع — بنفس آلية البرنامج)
+const WA_TEMPLATES = [
+  ["عرض عام", "مرحباً {العميل} 👋\nعرض خاص من {المطعم} 🐟\n\n(اكتب العرض هنا)\n\nبانتظارك!"],
+  ["اشتقنا لك", "اشتقنا لك يا {العميل} 🐟\nمن زمان ما شفناك في {المطعم}!\nخصم خاص لك على طلبك القادم عند إظهار هذه الرسالة 🎁"],
+  ["رصيد النقاط", "مرحباً {العميل} ⭐\nرصيدك في {المطعم}: {النقاط} نقطة = {قيمة_النقاط} ر.س\nاستخدمها كخصم في طلبك القادم!"],
+  ["شكر VIP", "{العميل} العزيز 👑\nشكراً لأنك من أهم عملاء {المطعم}.\nلك معاملة خاصة وعرض حصري: (اكتب العرض)"],
+  ["ترحيب بعميل جديد", "أهلاً {العميل} 🐟\nسعدنا بزيارتك الأولى لـ {المطعم}!\nاحفظ رقمنا ليصلك جديد العروض."],
+  ["شكر وطلب تقييم", "شكراً لطلبك من {المطعم} يا {العميل} 🐟\nرأيك يهمنا، قيّمنا على Google بضغطة:\n{رابط_التقييم}"],
+  ["ادعُ صديقاً", "{العميل} 👋 ادعُ أصدقاءك لـ {المطعم}!\nعند أول طلب لصديقك يذكر رقم جوالك ({الجوال})\nوتحصل أنت على {نقاط_الداعي} نقطة وهو على {نقاط_المدعو} نقطة ⭐"],
+  ["وجبة اليوم", "مرحباً {العميل} 🔥\nعرض اليوم في {المطعم}:\n{وجبة_اليوم}\nاطلب الآن!"],
+  ["كوبون خصم", "{العميل} 🎁 هدية من {المطعم}\nكود الخصم: {الكوبون}\n{تفاصيل_الكوبون}\nأظهر الكود عند الطلب."],
+  ["🌊 عرض بحري فاخر", "🌊🐟 *{المطعم}* 🐟🌊\n\nأهلاً {العميل}،\nمن البحر إلى سفرتك مباشرة!\n\n🔥 *(اسم العرض)*\n(تفاصيل العرض)\n\n💰 *(السعر) ر.س فقط* بدلاً من ~(السعر القديم)~\n⏳ العرض ساري حتى (التاريخ)\n\n📞 اطلب الآن ويوصلك طازج وساخن"],
+  ["👨‍👩‍👧 عرض العائلة", "🦐🐟 *عرض العائلة من {المطعم}* 🐟🦐\n\n{العميل}، اجمع عائلتك على أطيب سمك!\n\n🍽 يشمل:\n• (الصنف الأول)\n• (الصنف الثاني)\n• أرز صيادية + سلطات\n\n💰 *(السعر) ر.س* بدل (السعر القديم)\n🛵 التوصيل متاح\n\nاطلب الآن 👇"],
+  ["🎉 عرض نهاية الأسبوع", "🎉 *ويكند غاوي سمك* 🎉\n\nيا {العميل}، نهاية الأسبوع أحلى مع المأكولات البحرية 🦐\n\n🔥 (تفاصيل العرض)\n📅 الخميس والجمعة والسبت فقط\n\nلا يفوتك! 🐟"],
+  ["🆕 صنف جديد", "✨ *جديد في {المطعم}* ✨\n\n{العميل}، جرّب أحدث أطباقنا:\n🍤 *(اسم الصنف)*\n(وصف مختصر وشهي)\n\n🎁 خصم الافتتاح لأول أسبوع: (الخصم)\nبانتظار رأيك! 🐟"],
+  ["💙 اشتقنا لك (لطيف)", "💙 *{العميل}*، وحشتنا!\n\nصار لك فترة ما زرتنا في {المطعم} 🐟\nالسمك طازج كل يوم وبانتظارك على نفس الطعم اللي تحبه.\n\nننتظرك قريب 🌊"],
+  ["🎁 اشتقنا لك + كوبون خصم", "🎁 *{العميل}، هذي هدية رجوعك* 🎁\n\nاشتقنا لك في {المطعم} 🐟\nعشان كذا جهزنا لك كود خصم خاص فيك:\n\n🎟 *{الكوبون}*\n{تفاصيل_الكوبون}\n\nاستخدمه في طلبك الجاي 💙"],
+  ["⭐ نقاطك بانتظارك", "⭐ *{العميل}*، لا تخلي نقاطك تروح!\n\nرصيدك في {المطعم}: *{النقاط} نقطة* = {قيمة_النقاط} ر.س 💰\nاستخدمها خصم مباشر على طلبك القادم.\n\nبانتظارك 🐟"],
+  ["⏰ آخر فرصة (غائب طويلاً)", "⏰ *{العميل}، فرصة أخيرة!* ⏰\n\nمر وقت طويل من آخر زيارة لـ {المطعم} 😔\nحابين نرجع نشوفك، وعشانك:\n\n🔥 (العرض أو الخصم)\n⏳ صالح لمدة (عدد) أيام فقط\n\nنتمنى نشوفك قريب 🐟💙"],
+  ["🌙 عرض العشاء", "🌙 *عشاء الليلة من {المطعم}*\n\n{العميل}، وش رأيك بعشاء بحري الليلة؟ 🦐🐟\n\n🔥 (تفاصيل العرض)\n🕖 من الساعة (من) إلى (إلى)\n\nاطلب الآن ويوصلك ساخن 🛵"],
+  ["🔥 عرض (يوم / أسبوع / شهر)", "🔥 *{المطعم}* 🐟\n\nأهلاً {العميل}،\n{العرض}\n\n📞 اطلب الآن قبل انتهاء العرض!"]
+];
+// الشريحة → القالب المناسب تلقائياً (مثل البرنامج)
+const WA_SEGS = [
+  ["all", "👥 كل العملاء", 0], ["vip", "👑 عملاء VIP", 3], ["away30", "💤 لم يطلبوا منذ 30 يوماً", 13], ["away60", "😴 لم يطلبوا منذ 60 يوماً", 14],
+  ["away90", "💤 لم يطلبوا منذ 90 يوماً", 16], ["awayN", "⏱ لم يطلبوا منذ … يوماً (حدد العدد)", 13], ["new", "🆕 عملاء جدد (آخر 30 يوماً)", 4],
+  ["loyal", "🔁 عملاء دائمون (5 طلبات فأكثر)", 0], ["top50", "🏆 الأعلى إنفاقاً (أعلى 50)", 3], ["points", "⭐ لديهم نقاط قابلة للاستبدال", 15],
+  ["recent", "🙏 طلبوا خلال آخر … يوم (شكر وتقييم)", 5], ["never", "📇 مسجلون ولم يطلبوا بعد", 4]];
+let waCoupons = [], waOffers = [], waList = [], waSel = new Set(), waIdx = 0, waTimer = null, waWin = null, waInited = false;
+const waLS = (k, d) => { try { const v = localStorage.getItem("gs-wa-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+const waSave = (k, v) => { try { localStorage.setItem("gs-wa-" + k, JSON.stringify(v)); } catch (e) {} };
+let waDone = new Set(waLS("done", [])), waSkip = new Set(waLS("skip", []));
+const waCfg = () => Object.assign({ store: "مطعم غاوي سمك", review: "", pv: 0.05, ref: 100, friend: 50, greet: "phone", via: "web", delay: 20 }, waLS("cfg", {}));
+function waIntl(p) { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("05") && d.length === 10) d = "966" + d.slice(1); else if (d.startsWith("5") && d.length === 9) d = "966" + d; return d; }
+function waTodayOffers() {
+  const t = iso(businessToday()), wd = new Date(t + "T12:00").getDay();
+  const act = waOffers.filter(o => o.is_active !== false && (!o.start_date || String(o.start_date).slice(0, 10) <= t) && (!o.end_date || String(o.end_date).slice(0, 10) >= t)
+    && (!o.days || !/\d/.test(o.days) || String(o.days).split(/[,\s،]+/).includes(String(wd))));
+  return act.length ? act.map(waOfferText).join("\n") : "(لا يوجد عرض اليوم)";
+}
+const waOfferText = o => `• ${o.title || "عرض"}${o.items_text ? " — " + o.items_text : ""}${Number(o.price) ? ` — *${fmt(o.price)} ر.س*` : ""}`;
+const waCouponText = c => !c ? "" : (String(c.discount_type || "P").toUpperCase() === "P" ? `خصم ${Number(c.value)}%` : `خصم ${fmt(c.value)} ر.س`) +
+  (Number(c.max_discount) ? ` (بحد أقصى ${fmt(c.max_discount)} ر.س)` : "") + (Number(c.min_order) ? ` على طلب ${fmt(c.min_order)} ر.س فأكثر` : "") + (c.end_date ? ` — ساري حتى ${String(c.end_date).slice(0, 10)}` : "");
+function waFill(tpl, c) {
+  const cfg = waCfg(), name = (c.name || "").trim() || "عميلنا العزيز", pts = Number(c.points || 0);
+  const cp = waCoupons.find(x => x.code === $("waCoupon").value), of = waOffers.find(x => String(x.offer_id) === $("waOffer").value);
+  let t = String(tpl || "").split("{العميل}").join(cfg.greet === "name" ? name : c.phone);
+  if (t.includes("{وجبة_اليوم}")) t = t.split("{وجبة_اليوم}").join(waTodayOffers());
+  if (t.includes("{العرض}")) t = t.split("{العرض}").join(of ? waOfferText(of) : waTodayOffers());
+  const map = { "{الاسم}": name, "{الجوال}": c.phone, "{النقاط}": Math.round(pts).toLocaleString("en"), "{قيمة_النقاط}": (Math.round(pts * cfg.pv * 100) / 100).toFixed(2),
+    "{نقاط_الداعي}": String(cfg.ref), "{نقاط_المدعو}": String(cfg.friend), "{رابط_التقييم}": cfg.review, "{الكوبون}": cp ? cp.code : "", "{تفاصيل_الكوبون}": waCouponText(cp), "{المطعم}": cfg.store };
+  Object.entries(map).forEach(([k, v]) => t = t.split(k).join(v));
+  return t;
+}
+function waSegment() {
+  const seg = $("waSeg").value, n = Number($("waDays").value || 30), q = $("waSearch").value.trim().toLowerCase();
+  let L = customers.filter(c => !c.no_offers && waIntl(c.phone).length >= 11);
+  const ds = c => daysSince(c.last_order);
+  if (seg.startsWith("tag:")) L = L.filter(c => (c.tags || "").trim() === seg.slice(4));
+  else switch (seg) {
+    case "vip": L = L.filter(c => /VIP/i.test(c.tags || "") || Number(c.total_spent) >= 1000); break;
+    case "away30": L = L.filter(c => ds(c) != null && ds(c) >= 30); break;
+    case "away60": L = L.filter(c => ds(c) != null && ds(c) >= 60); break;
+    case "away90": L = L.filter(c => ds(c) != null && ds(c) >= 90); break;
+    case "awayN": L = L.filter(c => ds(c) != null && ds(c) >= n); break;
+    case "recent": L = L.filter(c => ds(c) != null && ds(c) <= n); break;
+    case "new": L = L.filter(c => { const x = daysSince(c.created_at || c.last_order); return x != null && x <= 30 && (c.orders_count || 0) <= 2; }); break;
+    case "loyal": L = L.filter(c => (c.orders_count || 0) >= 5); break;
+    case "top50": L = [...L].sort((a, b) => Number(b.total_spent || 0) - Number(a.total_spent || 0)).slice(0, 50); break;
+    case "points": L = L.filter(c => Number(c.points) > 0); break;
+    case "never": L = L.filter(c => !c.orders_count); break;
+  }
+  if (q) L = L.filter(c => (c.name || "").toLowerCase().includes(q) || String(c.phone).includes(q) || (c.tags || "").toLowerCase().includes(q));
+  return L;
+}
+async function waInit() {
+  if (!customers.length) { $("waTbl").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>'; try { customers = await all(() => sb.from("customers").select("*").order("last_order", { ascending: false, nullsFirst: false })); } catch (e) { $("waTbl").innerHTML = '<div class="empty">تعذر تحميل العملاء</div>'; return; } }
+  try { [waOffers, waCoupons] = await Promise.all([all(() => sb.from("offers").select("*")).catch(() => []), all(() => sb.from("coupons").select("*").order("code")).catch(() => [])]); } catch (e) {}
+  if (!waInited) {
+    waInited = true;
+    const tags = [...new Set(customers.map(c => (c.tags || "").trim()).filter(Boolean))].sort();
+    $("waSeg").innerHTML = WA_SEGS.map(([k, t]) => `<option value="${k}">${t}</option>`).join("") + tags.map(t => `<option value="tag:${esc(t)}">🏷 التصنيف: ${esc(t)}</option>`).join("");
+    $("waTpl").innerHTML = '<option value="">📝 اختر قالباً…</option>' + WA_TEMPLATES.map(([t], i) => `<option value="${i}">📝 قالب: ${esc(t)}</option>`).join("") + waLS("mine", []).map((x, i) => `<option value="m${i}">⭐ ${esc(x[0])}</option>`).join("");
+    $("waMsg").value = waLS("msg", WA_TEMPLATES[0][1]);
+    const cfg = waCfg();
+    $("waVia").value = cfg.via; $("waDelay").value = cfg.delay; $("waGreet").value = cfg.greet;
+    $("waStore").value = cfg.store; $("waReview").value = cfg.review; $("waPv").value = cfg.pv;
+  }
+  const keepC = $("waCoupon").value, keepO = $("waOffer").value, t = iso(businessToday());
+  $("waCoupon").innerHTML = '<option value="">(بدون كوبون)</option>' + waCoupons.filter(c => c.is_active !== false && (!c.end_date || String(c.end_date).slice(0, 10) >= t)).map(c => `<option value="${esc(c.code)}">🎟 ${esc(c.code)} — ${esc(c.title || waCouponText(c))}</option>`).join("");
+  $("waOffer").innerHTML = '<option value="">(كل عروض اليوم الحالية)</option>' + waOffers.filter(o => o.is_active !== false).map(o => `<option value="${o.offer_id}">🔥 ${esc(o.title || "عرض " + o.offer_id)}</option>`).join("");
+  $("waCoupon").value = keepC; $("waOffer").value = keepO;
+  waReload(true);
+}
+function waReload(selectAll) {
+  waList = waSegment();
+  if (selectAll) { waSel = new Set(waList.map(c => c.phone)); waIdx = 0; }
+  $("waDaysBox").classList.toggle("hidden", !["awayN", "recent"].includes($("waSeg").value));
+  waRender();
+}
+function waRender() {
+  const shown = waList.slice(0, 3000);
+  $("waTbl").innerHTML = shown.length ? `<table class="wa-tbl"><tr><th style="width:34px"><input type="checkbox" id="waAllBox" ${waList.every(c => waSel.has(c.phone)) ? "checked" : ""}></th><th>الاسم</th><th>الجوال</th><th>النقاط</th><th class="hm">آخر طلب</th><th>الحالة</th></tr>` +
+    shown.map(c => { const st = waDone.has(c.phone) ? '<span class="tag green">✔ تم</span>' : waSkip.has(c.phone) ? '<span class="tag">⏭ تخطي</span>' : "";
+      return `<tr data-ph="${esc(c.phone)}" class="${waNext() && waNext().phone === c.phone ? "wa-next" : ""}"><td><input type="checkbox" data-w="${esc(c.phone)}" ${waSel.has(c.phone) ? "checked" : ""}></td>
+      <td>${esc(c.name || "—")}${c.tags ? ` <span class="tag">${esc(c.tags)}</span>` : ""}</td><td class="n" dir="ltr">${esc(c.phone)}</td><td class="n">${Number(c.points) ? fmtQ(c.points) : "0"}</td>
+      <td class="hm n">${c.last_order ? esc(String(c.last_order).slice(0, 10)) : ""}</td><td>${st}</td></tr>`; }).join("") + "</table>"
+    : '<div class="empty">لا يوجد عملاء في هذه الشريحة (غير الراغبين بالعروض مستبعدون)</div>';
+  $("waTbl").querySelectorAll("[data-w]").forEach(b => b.onchange = () => { b.checked ? waSel.add(b.dataset.w) : waSel.delete(b.dataset.w); waStatus(); });
+  if ($("waAllBox")) $("waAllBox").onchange = () => { waList.forEach(c => $("waAllBox").checked ? waSel.add(c.phone) : waSel.delete(c.phone)); waRender(); };
+  waStatus();
+}
+function waQueue() { return waList.filter(c => waSel.has(c.phone)); }
+function waNext() { const q = waQueue(); for (let i = 0; i < q.length; i++) if (!waDone.has(q[i].phone) && !waSkip.has(q[i].phone)) return q[i]; return null; }
+function waStatus() {
+  const q = waQueue(), nx = waNext(), done = q.filter(c => waDone.has(c.phone)).length;
+  $("waCount").textContent = `${waList.length} عميل`;
+  $("waStat").innerHTML = `التالي: <b>${nx ? esc(nx.name || nx.phone) : "— انتهت القائمة ✔"}</b> • المحددون: <b>${q.length}</b> • تم: <b>${done}</b>`;
+  const c = nx || q[0] || waList[0];
+  $("waPrev").textContent = c ? waFill($("waMsg").value, c) : "اختر عملاء لمعاينة الرسالة";
+  $("waTbl").querySelectorAll("tr[data-ph]").forEach(tr => tr.classList.toggle("wa-next", !!nx && tr.dataset.ph === nx.phone));
+}
+function waUrl(c) {
+  const num = waIntl(c.phone), txt = encodeURIComponent(waFill($("waMsg").value, c)), via = $("waVia").value;
+  return via === "app" ? `whatsapp://send?phone=${num}&text=${txt}` : via === "web" ? `https://web.whatsapp.com/send?phone=${num}&text=${txt}` : `https://wa.me/${num}?text=${txt}`;
+}
+function waOpen(c) {
+  const url = waUrl(c), via = $("waVia").value;
+  if (via === "app") { const a = document.createElement("a"); a.href = url; document.body.appendChild(a); a.click(); a.remove(); return true; }
+  try { if (waWin && !waWin.closed) { waWin.location.href = url; try { waWin.focus(); } catch (e) {} return true; } } catch (e) {}
+  waWin = window.open(url, "ghawi_wa");
+  return !!waWin;
+}
+function waStep() {
+  const c = waNext();
+  if (!c) { waStop(); toast("✔ انتهت القائمة"); return false; }
+  if (!$("waMsg").value.trim()) { toast("اكتب الرسالة أولاً"); waStop(); return false; }
+  if (!waOpen(c)) { waStop(); toast("⚠ المتصفح منع فتح النافذة — اسمح بالنوافذ المنبثقة لهذا الموقع ثم اضغط «فتح التالي»", 7000); return false; }
+  waDone.add(c.phone); waSave("done", [...waDone]); waRender();
+  return true;
+}
+function waStop() { if (waTimer) clearInterval(waTimer); waTimer = null; $("waAuto").textContent = "⚡ إرسال تلقائي بالتوالي"; $("waAuto").classList.remove("red"); }
+function waSaveCfg() { waSave("cfg", Object.assign(waCfg(), { via: $("waVia").value, delay: Number($("waDelay").value || 20), greet: $("waGreet").value, store: $("waStore").value.trim() || "مطعم غاوي سمك", review: $("waReview").value.trim(), pv: Number($("waPv").value || 0.05) })); }
+function waBind() {
+  // قالب مناسب للشريحة تلقائياً — فقط إن كانت الرسالة الحالية قالباً جاهزاً لم يُعدَّل
+  $("waSeg").onchange = () => { const s = WA_SEGS.find(x => x[0] === $("waSeg").value), cur = $("waMsg").value.trim();
+    if (s && (!cur || WA_TEMPLATES.some(t => t[1].trim() === cur))) { $("waTpl").value = String(s[2]); $("waTpl").onchange(); } waReload(true); };
+  $("waDays").oninput = () => waReload(true);
+  $("waSearch").oninput = () => waReload(false);
+  $("waSelAll").onclick = () => { waList.forEach(c => waSel.add(c.phone)); waRender(); };
+  $("waSelNone").onclick = () => { waSel.clear(); waRender(); };
+  $("waTpl").onchange = () => { const v = $("waTpl").value; if (v === "") return; const m = v.startsWith("m") ? waLS("mine", [])[Number(v.slice(1))] : WA_TEMPLATES[Number(v)]; if (m) { $("waMsg").value = m[1]; waSave("msg", m[1]); waStatus(); } };
+  $("waMsg").oninput = () => { waSave("msg", $("waMsg").value); waStatus(); };
+  $("waCoupon").onchange = $("waOffer").onchange = waStatus;
+  ["waVia", "waDelay", "waGreet", "waStore", "waReview", "waPv"].forEach(id => $(id).onchange = () => { waSaveCfg(); waStatus(); });
+  $("waVars").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const t = $("waMsg"), s = t.selectionStart || t.value.length; t.value = t.value.slice(0, s) + b.dataset.v + t.value.slice(t.selectionEnd || s); t.focus(); waSave("msg", t.value); waStatus(); });
+  $("waMine").onclick = () => { const n = prompt("اسم القالب:"); if (!n) return; const mine = waLS("mine", []); mine.push([n.trim(), $("waMsg").value]); waSave("mine", mine); waInited = false; waInit(); toast("✔ حُفظ القالب في هذا المتصفح"); };
+  $("waNext").onclick = () => waStep();
+  $("waSkip").onclick = () => { const c = waNext(); if (c) { waSkip.add(c.phone); waSave("skip", [...waSkip]); waRender(); } };
+  $("waReset").onclick = () => { if (!confirm("البدء من أول القائمة؟ (تُمسح علامات «تم» و«تخطي»)")) return; waDone.clear(); waSkip.clear(); waSave("done", []); waSave("skip", []); waRender(); };
+  $("waAuto").onclick = () => {
+    if (waTimer) { waStop(); return; }
+    const sec = Math.max(5, Number($("waDelay").value || 20));
+    if (!waStep()) return;
+    $("waAuto").textContent = "⏹ إيقاف الإرسال التلقائي"; $("waAuto").classList.add("red");
+    waTimer = setInterval(() => waStep(), sec * 1000);
+  };
+  $("waCopy").onclick = async () => { const nums = waQueue().map(c => c.phone).join("\n"); try { await navigator.clipboard.writeText(nums); toast(`✔ نُسخ ${waQueue().length} رقم`); } catch (e) { prompt("انسخ الأرقام:", nums.replace(/\n/g, ", ")); } };
+  $("waXls").onclick = () => exportCsv({ title: "عروض واتساب " + iso(businessToday()), sub: $("waSeg").selectedOptions[0].textContent, tables: [{ cols: ["الاسم", "الجوال", "النقاط", "آخر طلب", "الرسالة", "الرابط"], num: [false, false, true, false, false, false],
+    rows: waQueue().map(c => [c.name || "", c.phone, Number(c.points || 0), c.last_order ? String(c.last_order).slice(0, 10) : "", waFill($("waMsg").value, c), "https://wa.me/" + waIntl(c.phone) + "?text=" + encodeURIComponent(waFill($("waMsg").value, c))]) }] });
+}
+
+waBind();
 const WEB_PERMS = [
   ["web.sales", "📊 المبيعات والتقارير والطلبات"], ["web.purchase", "🛒 طلبات الشراء"], ["web.count", "⚖ الجرد"], ["web.stock", "📦 المخزون والمواد الخام"],
   ["web.suppliers", "🚚 الموردون والمشتريات"], ["web.customers", "⭐ العملاء والعروض"], ["web.menu", "🍽 الأصناف والأسعار"], ["web.hr", "👥 الموظفون والرواتب"],
   ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"]];
 // الشاشة ← الصلاحيات التي تفتحها
 const VIEW_PERMS = { reports: ["web.sales"], center: ["web.sales"], track: ["web.sales"], products: ["web.menu"], offers: ["web.customers"], customers: ["web.customers"], suppliers: ["web.suppliers"],
-  stock: ["web.stock"], acc: ["web.accounts"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
+  stock: ["web.stock"], acc: ["web.accounts"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
 let me = { role: "owner", perms: [] };
 const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
