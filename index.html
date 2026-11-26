@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>لوحة غاوي سمك</title>
-<meta name="theme-color" content="#2e547e">
+<meta name="theme-color" content="#BFEBFB">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="غاوي سمك">
 <link rel="manifest" href="manifest.json">
@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("gs-theme") || "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -238,6 +239,104 @@
   .wa-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; } .wa-delay { display: flex; gap: 4px; align-items: center; font-weight: 700; } .wa-delay input { width: 70px; }
   .wa-stat { margin-top: 8px; color: var(--green); font-weight: 700; } .wa-cfg { margin-top: 10px; } .wa-cfg summary { cursor: pointer; font-weight: 700; }
   .wa-tbl tr.wa-next td { background: rgba(37,211,102,.14); font-weight: 700; }
+  /* =================== 🌊 نسيم البحر — الوضع النهاري المشرق =================== */
+  :root[data-theme="light"] {
+    --navy: #1C5596; --navy-dark: #123c6b; --sea: #12C2C2; --foam: #dff4fb; --bg: #eaf8fd; --card: #ffffff; --text: #1b3550; --muted: #6a8497;
+    --green: #17a673; --red: #e0614a; --amber: #F2B33D; --blue: #2f7fd0; --purple: #7c62a3; --line: #d5eaf3;
+    --sky: #BFEBFB; --turq: #12C2C2; --gold: #F2B33D; --coral: #FF7A5C; --grad: linear-gradient(115deg, #1C5596 0%, #158aa8 55%, #12C2C2 100%);
+  }
+  :root[data-theme="light"] body { background: linear-gradient(180deg, #c9eefb 0%, #e3f6fd 22%, #f2fbfe 60%, #e2f7f5 100%) fixed; }
+  /* الرأس: زجاجي فاتح */
+  :root[data-theme="light"] .topbar { box-shadow: 0 6px 24px rgba(28,85,150,.10); }
+  :root[data-theme="light"] header { color: var(--navy-dark); background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(234,248,253,.88)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  :root[data-theme="light"] header .logo { border: 3px solid #f6d98b; box-shadow: 0 0 0 4px rgba(242,179,61,.18), 0 4px 12px rgba(28,85,150,.18); }
+  :root[data-theme="light"] header .title small { color: var(--muted); opacity: 1; }
+  :root[data-theme="light"] header .sync { background: #dcf7ea; color: #13865a; border: 1px solid #9fe3c4; font-weight: 700; }
+  :root[data-theme="light"] header .sync::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1fc77e; margin-inline-end: 6px; animation: gs-pulse 1.8s infinite; vertical-align: middle; }
+  :root[data-theme="light"] header .sync.warn { background: #fff1d6; color: #8a5a00; border-color: #f2c66b; }
+  :root[data-theme="light"] header .sync.warn::before { background: var(--gold); }
+  :root[data-theme="light"] header button { background: #ffffff; color: var(--navy); border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(28,85,150,.06); }
+  :root[data-theme="light"] header button:hover { background: #eef9fd; }
+  /* القوائم: بطاقات بيضاء والمحدد بتدرج أزرق ← تركوازي */
+  :root[data-theme="light"] nav.tabs { background: rgba(234,248,253,.92); padding: 8px 12px; gap: 6px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  :root[data-theme="light"] nav.tabs button { background: #fff; color: var(--navy-dark); border: 1px solid var(--line); border-radius: 14px; padding: 9px 14px; box-shadow: 0 2px 8px rgba(28,85,150,.06); transition: transform .15s, box-shadow .15s, background .15s; }
+  :root[data-theme="light"] nav.tabs button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(28,85,150,.12); background: #fff; color: var(--navy); }
+  :root[data-theme="light"] nav.tabs button.on { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(18,140,170,.35); }
+  :root[data-theme="light"] nav.subtabs { background: rgba(223,244,251,.85); border-bottom: 1px solid var(--line); }
+  :root[data-theme="light"] nav.subtabs button { background: #fff; border-color: var(--line); color: var(--navy); }
+  :root[data-theme="light"] nav.subtabs button.on { background: linear-gradient(115deg, #12C2C2, #1aa5c0); color: #fff; border-color: transparent; box-shadow: 0 4px 12px rgba(18,194,194,.35); }
+  :root[data-theme="light"] .chip { background: #fff; border-color: var(--line); color: var(--navy-dark); }
+  :root[data-theme="light"] .chip.on { background: linear-gradient(115deg, #12C2C2, #17a9c4); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(18,194,194,.3); }
+  /* الأزرار */
+  :root[data-theme="light"] .btn { background: var(--grad); box-shadow: 0 4px 12px rgba(28,85,150,.18); }
+  :root[data-theme="light"] .btn:hover { filter: brightness(1.06); }
+  :root[data-theme="light"] .btn.ghost { background: #fff; color: var(--navy); border: 1px solid var(--line); box-shadow: none; }
+  :root[data-theme="light"] .btn.green { background: linear-gradient(115deg, #17a673, #22c08a); }
+  :root[data-theme="light"] .btn.red { background: linear-gradient(115deg, #e0614a, #FF7A5C); }
+  :root[data-theme="light"] .btn.amber { background: linear-gradient(115deg, #F2B33D, #f7c96a); color: #3b2a00; }
+  :root[data-theme="light"] .btn.gray { background: #a7b6c2; box-shadow: none; }
+  /* البطاقات */
+  :root[data-theme="light"] .card { border: 1px solid rgba(213,234,243,.9); border-radius: 18px; box-shadow: 0 8px 26px rgba(28,85,150,.07); }
+  :root[data-theme="light"] .card h2 { color: var(--navy-dark); }
+  :root[data-theme="light"] th { color: #5d7a8f; background: #f6fcfe; }
+  :root[data-theme="light"] tr.click:hover td, :root[data-theme="light"] table tr:hover td { background: #f1fafd; }
+  /* مؤشرات: شريط علوي ملوّن وأرقام ملونة كالنموذج */
+  :root[data-theme="light"] .kpi { border: 1px solid rgba(213,234,243,.9); border-radius: 18px; position: relative; overflow: hidden; box-shadow: 0 6px 18px rgba(28,85,150,.07); padding-top: 15px; transition: transform .15s; }
+  :root[data-theme="light"] .kpi:hover { transform: translateY(-2px); }
+  :root[data-theme="light"] .kpi::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--kc, var(--turq)); border-radius: 18px 18px 0 0; }
+  :root[data-theme="light"] .kpis > .kpi:nth-child(4n+1) { --kc: var(--gold); } :root[data-theme="light"] .kpis > .kpi:nth-child(4n+1) .v { color: #c48a12; }
+  :root[data-theme="light"] .kpis > .kpi:nth-child(4n+2) { --kc: var(--turq); } :root[data-theme="light"] .kpis > .kpi:nth-child(4n+2) .v { color: #0c9a9a; }
+  :root[data-theme="light"] .kpis > .kpi:nth-child(4n+3) { --kc: var(--coral); } :root[data-theme="light"] .kpis > .kpi:nth-child(4n+3) .v { color: #e0573d; }
+  :root[data-theme="light"] .kpis > .kpi:nth-child(4n+4) { --kc: var(--navy); } :root[data-theme="light"] .kpis > .kpi:nth-child(4n+4) .v { color: var(--navy); }
+  :root[data-theme="light"] .kpis.br-row > .kpi.up .v { color: var(--green); } :root[data-theme="light"] .kpis.br-row > .kpi.down .v { color: var(--red); }
+  :root[data-theme="light"] .kpi.main { background: var(--grad); border: 0; box-shadow: 0 10px 24px rgba(18,120,160,.28); }
+  :root[data-theme="light"] .kpi.main::before { background: rgba(255,255,255,.55); }
+  :root[data-theme="light"] .kpis > .kpi.main .v { color: #fff; }
+  :root[data-theme="light"] .kpi.main.soft { background: linear-gradient(115deg, #3a86c8, #4cc6d6); }
+  :root[data-theme="light"] .fld, :root[data-theme="light"] .toolbar input[type=search], :root[data-theme="light"] .toolbar select { background: #fff; border-color: #cfe6f0; }
+  :root[data-theme="light"] .fld:focus, :root[data-theme="light"] input:focus, :root[data-theme="light"] select:focus { outline: 2px solid rgba(18,194,194,.45); outline-offset: 1px; }
+  :root[data-theme="light"] .loading { background: var(--grad); }
+  :root[data-theme="light"] .tag { background: #eef8fc; }
+  :root[data-theme="light"] dialog .head { background: var(--grad); }
+  :root[data-theme="light"] dialog { box-shadow: 0 30px 60px rgba(18,60,107,.3); border-radius: 18px; }
+  /* شاشة الدخول كما في النموذج */
+  :root[data-theme="light"] #login { background: radial-gradient(500px 300px at 22% 8%, rgba(255,240,190,.75), transparent 70%), linear-gradient(180deg, #c6effb 0%, #8fdcef 45%, #3cc3d8 80%, #18a9c4 100%); overflow: hidden; position: relative; }
+  :root[data-theme="light"] .login-card { position: relative; z-index: 2; background: rgba(255,255,255,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 24px 50px rgba(18,90,130,.25); }
+  :root[data-theme="light"] .login-logo { border: 5px solid #f3d98f; box-shadow: 0 0 0 8px rgba(242,179,61,.22), 0 10px 26px rgba(18,90,130,.3); animation: gs-float 5s ease-in-out infinite; }
+  :root[data-theme="light"] .login-card h1 { color: var(--navy-dark); }
+  :root[data-theme="light"] .login-card input { background: #fff; border-color: #cbe9f3; }
+  /* ============ المؤثرات المتحركة: أسماك، فقاعات، أمواج، شمس ============ */
+  .sea-fx { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  #app > main, #app .view, #app .bar, #login > form { position: relative; z-index: 1; }
+  .sea-fx .sun { position: absolute; top: -120px; left: -80px; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(circle, rgba(255,236,170,.55), rgba(255,236,170,0) 70%); animation: gs-glow 9s ease-in-out infinite; }
+  .sea-fx .fish { position: absolute; left: 100%; width: 64px; height: 34px; opacity: .85; animation: gs-swim linear infinite; }
+  .sea-fx .fish svg { width: 100%; height: 100%; animation: gs-bob 2.6s ease-in-out infinite; display: block; }
+  .sea-fx .fish.f1 { top: 22%; animation-duration: 34s; animation-delay: -4s; }
+  .sea-fx .fish.f2 { top: 58%; width: 44px; height: 24px; animation-duration: 42s; animation-delay: -21s; opacity: .7; }
+  .sea-fx .fish.f3 { top: 80%; width: 54px; height: 29px; animation-duration: 38s; animation-delay: -12s; opacity: .75; }
+  .sea-fx .fish.f4 { top: 40%; width: 36px; height: 20px; animation-duration: 50s; animation-delay: -33s; opacity: .55; }
+  .sea-fx .bubble { position: absolute; bottom: -30px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.95), rgba(160,230,245,.35) 60%, rgba(120,210,235,.15)); border: 1px solid rgba(255,255,255,.7); animation: gs-rise linear infinite; }
+  .sea-fx .bubble:nth-child(odd) { width: 8px; height: 8px; }
+  .sea-fx .waves { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; opacity: .55; }
+  .sea-fx .waves svg { position: absolute; bottom: 0; width: 200%; height: 100%; animation: gs-wave 18s linear infinite; }
+  .sea-fx .waves svg.w2 { animation-duration: 26s; opacity: .6; bottom: -8px; }
+  :root[data-theme="dark"] .sea-fx { opacity: .35; } :root[data-theme="dark"] .sea-fx .sun { display: none; }
+  #login .sea-fx { position: absolute; } #login .sea-fx .waves { height: 140px; opacity: .8; }
+  @keyframes gs-swim { from { transform: translateX(0); } to { transform: translateX(calc(-100vw - 140px)); } }
+  @keyframes gs-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-7px) rotate(-3deg); } }
+  @keyframes gs-rise { 0% { transform: translateY(0) translateX(0); opacity: 0; } 10% { opacity: .9; } 50% { transform: translateY(-50vh) translateX(10px); } 100% { transform: translateY(-105vh) translateX(-8px); opacity: 0; } }
+  @keyframes gs-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes gs-glow { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.12); opacity: 1; } }
+  @keyframes gs-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes gs-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(31,199,126,.55); } 70% { box-shadow: 0 0 0 7px rgba(31,199,126,0); } }
+  @keyframes gs-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  :root[data-theme="light"] .view.on .card, :root[data-theme="light"] .view.on .kpi { animation: gs-in .35s ease both; }
+  body.fx-off .sea-fx { display: none; }
+  @media (prefers-reduced-motion: reduce) { .sea-fx .fish, .sea-fx .bubble, .sea-fx .waves svg, .sea-fx .sun, .login-logo, .view.on .card, .view.on .kpi { animation: none !important; } .sea-fx .fish, .sea-fx .bubble { display: none; } }
+  @media (max-width: 640px) { .sea-fx .fish.f4, .sea-fx .bubble:nth-child(n+8) { display: none; } :root[data-theme="light"] nav.tabs { padding: 6px 8px; } }
+  @media print { .sea-fx { display: none; } }
+  :root[data-theme="light"] .kpis.br-row > .kpi:not(.main) .v { color: var(--navy); }
+  :root[data-theme="light"] .kpis.br-row > .kpi.up:not(.main) .v { color: var(--green); } :root[data-theme="light"] .kpis.br-row > .kpi.down:not(.main) .v { color: var(--red); }
   .pm-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 14px; padding: 10px 16px 14px; }
   .pm-items label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; padding: 4px 0; cursor: pointer; }
   .pm-items label.sec { color: var(--blue); }
@@ -293,6 +392,7 @@
     <span class="spacer"></span>
     <span class="sync" id="sync">…</span>
     <button id="refresh" title="تحديث">⟳</button>
+    <button id="fxBtn" title="تشغيل/إيقاف حركة الأسماك">🐟</button>
     <button id="theme" title="الوضع الليلي">◐</button>
     <button id="changePwd" title="تغيير كلمة المرور">🔑</button>
     <button id="logout">خروج</button>
@@ -470,6 +570,7 @@
           <label class="wa-h">1) اختر العملاء</label>
           <select class="fld" id="waSeg"></select>
           <div id="waDaysBox" class="hidden" style="margin-top:6px"><label>عدد الأيام <input class="fld" type="number" id="waDays" min="1" value="30" style="width:90px;display:inline-block"></label></div>
+          <label style="margin-top:6px;font-size:.88rem"><input type="checkbox" id="waNoDate" checked> اعتبار العملاء بدون تاريخ طلب «غائبين» (يُستخدم تاريخ تسجيلهم إن وُجد)</label>
           <label class="wa-h">2) الرسالة</label>
           <select class="fld" id="waTpl"></select>
           <textarea class="fld" id="waMsg" rows="8" style="margin-top:6px;resize:vertical"></textarea>
@@ -645,7 +746,7 @@
     </div>
     <div class="br-kpiwrap" id="brKpis"></div>
     <div class="card">
-      <h2><span id="brListTitle">📒 الحركات</span> <span class="tag" id="brCount"></span></h2>
+      <h2><span id="brListTitle">📒 الحركات</span> <span class="tag" id="brCount"></span><span style="flex:1"></span><button class="btn sm ghost" id="brXls" title="تصدير الحركات الظاهرة (بالفلاتر والبحث)">📤 Excel</button> <button class="btn sm ghost" id="brPdf">🖨 PDF</button></h2>
       <div class="toolbar">
         <input type="search" class="fld" id="brQ" placeholder="🔍 بحث في البيان" style="flex:1;min-width:160px">
         <select class="fld" id="brFKind"><option value="">كل الأنواع</option><option value="expense">مصروفات</option><option value="income">مبيعات نقدية</option><option value="deposit">إيداعات</option><option value="adjust">فرق خزينة</option><option value="opening">رصيد افتتاحي</option></select>
@@ -673,10 +774,12 @@
     <span id="brrCustom" class="hidden"><input type="date" id="brrFrom"> ← <input type="date" id="brrTo"></span>
     <select class="fld" id="brrCat"><option value="">كل الأقسام</option></select>
     <select class="fld" id="brrItem"><option value="">كل الأصناف</option></select>
-    <span style="flex:1"></span><button class="btn sm ghost" id="brrUnify" title="توحيد الكلمات المكتوبة بأكثر من شكل">🔤 توحيد الكتابة</button><button class="btn sm ghost" id="brrExport">📥 تصدير</button><button class="btn sm ghost" id="brrReload">⟳</button>
+    <input type="search" class="fld" id="brrSearch" placeholder="🔎 بحث عن حركة أو اسم أو مبلغ…" style="min-width:220px">
+    <span style="flex:1"></span><button class="btn sm ghost" id="brrUnify" title="توحيد الكلمات المكتوبة بأكثر من شكل">🔤 توحيد الكتابة</button><button class="btn sm ghost" id="brrExport">📤 Excel</button><button class="btn sm ghost" id="brrPdf">🖨 PDF</button><button class="btn sm ghost" id="brrReload">⟳</button>
   </div>
   <main>
     <div class="br-kpiwrap" id="brrKpis"></div>
+    <div class="card hidden" id="brrHitsCard"><h2>🔎 نتائج البحث <span class="tag" id="brrHitsTag"></span></h2><div class="scroll" id="brrHits" style="max-height:420px"></div></div>
     <div class="grid">
       <div class="card"><h2 id="brrH1">المصروفات والمبيعات النقدية حسب اليوم</h2><div class="chart"><canvas id="brrChDays"></canvas></div></div>
       <div class="card"><h2 id="brrH2">المصروفات حسب القسم</h2><div class="chart"><canvas id="brrChCats"></canvas></div></div>
@@ -1077,7 +1180,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 let period = "today", charts = {}, refreshTimer = null;
 
 // ----- الوضع الليلي -----
-try { const t = localStorage.getItem("gs-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+try { document.documentElement.dataset.theme = localStorage.getItem("gs-theme") || "light"; } catch (e) {}
 $("theme").onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
@@ -5020,6 +5123,10 @@ function initBranch() {
   $("brBulkClear").onclick = () => { brSel.clear(); brRenderList(); };
   ["brrCat", "brrItem"].forEach(id => $(id).oninput = () => { if (id === "brrCat") $("brrItem").value = ""; brRenderRep(); });
   $("brrExport").onclick = brExport;
+  $("brrPdf").onclick = () => printReport(brRepReport());
+  $("brXls").onclick = () => exportCsv(brListReport());
+  $("brPdf").onclick = () => printReport(brListReport());
+  let brrT = null; $("brrSearch").oninput = () => { clearTimeout(brrT); brrT = setTimeout(brRenderRep, 250); };
   $("brrUnify").onclick = brUnifyDlg;
   $("brFile").onchange = brReadFile;
   $("brImport").onclick = brDoImport;
@@ -5044,6 +5151,7 @@ async function brLoadMeta(force) {
   $("dlBrCat").innerHTML = brCats.map(c => `<option value="${esc(c.name)}">`).join("");
 }
 
+let brRun = null;
 async function loadBranch(force) {
   initBranch();
   $("brAddCard").classList.toggle("hidden", !bp("add"));
@@ -5058,6 +5166,7 @@ async function loadBranch(force) {
   brSel.clear();
   const endD = t > iso(new Date()) ? iso(new Date()) : t;
   let run = null; try { run = brRunning(brRows, await brBalanceAt(brPrevDay(f))); } catch (e) {}
+  brRun = run;
   $("brKpis").innerHTML = brKpiHtml(brRows, run, endD);
   const cats = [...new Set(brRows.map(r => r.category))].sort(), items = [...new Set(brRows.map(r => r.item))].sort();
   const keep = (id, list, all0) => { const v = $(id).value; $(id).innerHTML = `<option value="">${all0}</option>` + list.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join(""); };
@@ -5128,7 +5237,7 @@ function brKpiHtml(rows, run, endDate) {
 
 function brFiltered() {
   const q = brNorm($("brQ").value), k = $("brFKind").value, c = $("brFCat").value, it = $("brFItem").value, st = $("brFStatus").value;
-  return brRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st) && (!q || brNorm(r.description + " " + r.item + " " + (r.note || "") + " " + (r.invoice_no || "")).includes(q)));
+  return brRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st) && (!q || brMatch(r, $("brQ").value)));
 }
 function brRenderList() {
   const rows = brFiltered().slice().reverse(), sel = brCanCls() || brBoss();
@@ -5278,13 +5387,20 @@ async function loadBranchRep(force) {
   brRenderRep();
 }
 function brRenderRep() {
-  const c = $("brrCat").value;
-  const exp = brrRows.filter(r => r.kind === "expense" && (!c || r.category === c));
+  const c = $("brrCat").value, Q = ($("brrSearch") ? $("brrSearch").value : "").trim(), BR = Q ? brrRows.filter(r => brMatch(r, Q)) : brrRows;
+  const exp = BR.filter(r => r.kind === "expense" && (!c || r.category === c));
   const iv = $("brrItem").value;
   $("brrItem").innerHTML = '<option value="">كل الأصناف</option>' + [...new Set(exp.map(r => r.item))].sort().map(i => `<option${i === iv ? " selected" : ""}>${esc(i)}</option>`).join("");
-  const rows = brrRows.filter(r => r.kind !== "expense" || ((!c || r.category === c) && (!iv || r.item === iv)));
+  const rows = BR.filter(r => r.kind !== "expense" || ((!c || r.category === c) && (!iv || r.item === iv)));
   const E = rows.filter(r => r.kind === "expense");
-  $("brrKpis").innerHTML = brKpiHtml(c || iv ? E : rows, c || iv ? null : brrRun, brrEnd);
+  $("brrKpis").innerHTML = brKpiHtml(c || iv ? E : rows, c || iv || Q ? null : brrRun, brrEnd);
+  // نتائج البحث
+  $("brrHitsCard").classList.toggle("hidden", !Q);
+  if (Q) { const net = rows.reduce((s, r) => s + brMove(r), 0);
+    $("brrHitsTag").textContent = `${rows.length} حركة • الصافي ${fmt(net)}`;
+    $("brrHits").innerHTML = !rows.length ? '<div class="empty">لا توجد حركات مطابقة في هذه الفترة</div>' : table(["التاريخ", "البيان", "الصنف", "القسم", "النوع", "المبلغ", "ملاحظات"],
+      rows.slice().reverse().slice(0, 1000).map(r => [r.entry_date, `<b>${esc(r.description)}</b>${r.invoice_no ? ` <span class="tag">🧾 ${esc(r.invoice_no)}</span>` : ""}`, esc(r.item), esc(r.category), (BR_KIND[r.kind] || [r.kind])[0],
+        `<span style="color:${brDir(r) > 0 ? "var(--green)" : "var(--red)"}">${brDir(r) > 0 ? "+" : "−"}${fmt(r.amount)}</span>`, esc(r.note || "")]), [5]); }
   const totE = E.reduce((s, r) => s + Number(r.amount), 0);
   // حسب اليوم
   const days = {}; rows.forEach(r => { const d = days[r.entry_date] || (days[r.entry_date] = { exp: 0, inc: 0, dep: 0, adj: 0, bal: null }); const a = Number(r.amount);
@@ -5297,9 +5413,9 @@ function brRenderRep() {
     { label: brIsBank() ? "المنصرف" : "المصروفات", data: gk.map(k => +g[k].exp.toFixed(2)), backgroundColor: "#c05c52", borderRadius: 4 },
     ...(c || iv ? [] : [{ label: brIsBank() ? "الوارد" : "المبيعات النقدية", data: gk.map(k => +g[k].inc.toFixed(2)), backgroundColor: "#3d8160", borderRadius: 4 }])] } });
   // الأقسام
-  const cats = {}; brrRows.filter(r => r.kind === "expense").forEach(r => { const x = cats[r.category] || (cats[r.category] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
+  const cats = {}; BR.filter(r => r.kind === "expense").forEach(r => { const x = cats[r.category] || (cats[r.category] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
   if (brIsBank()) {   // البنك: مصادر الوارد أيضاً
-    const inc = {}; brrRows.filter(r => r.kind === "income" || r.kind === "deposit").forEach(r => { const x = inc[r.category] || (inc[r.category] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
+    const inc = {}; BR.filter(r => r.kind === "income" || r.kind === "deposit").forEach(r => { const x = inc[r.category] || (inc[r.category] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
     setTimeout(() => { const box = $("brrDays"); if (!box) return; const tot = Object.values(inc).reduce((s, x) => s + x[1], 0);
       box.insertAdjacentHTML("beforebegin", `<div id="brrIncBox"><h3 style="margin:4px 0">➕ مصادر الوارد</h3>${table(["المصدر", "الحركات", "المبلغ", "النسبة"], Object.entries(inc).sort((a, b) => b[1][1] - a[1][1]).map(([n, v]) => [esc(n), v[0], fmt(v[1]), tot ? (100 * v[1] / tot).toFixed(1) + "%" : "—"]), [1, 2, 3])}</div>`); }, 0);
   }
@@ -5316,7 +5432,7 @@ function brRenderRep() {
   $("brrItemsTag").textContent = ie.length ? ie.length + " صنف • " + fmt(totE) : "";
   $("brrItems").innerHTML = table(["الصنف", "القسم", "المرات", "المبلغ", "المتوسط", "النسبة", "آخر مرة"], ie.map(([n, x]) => [esc(n), esc(x.cat), x.n, fmt(x.a), fmt(x.a / x.n), totE ? (100 * x.a / totE).toFixed(1) + "%" : "—", x.last]), [2, 3, 4, 5]);
   // غير المصنف
-  const un = {}; brrRows.filter(r => r.kind === "expense" && r.category === "غير مصنف").forEach(r => { const x = un[r.description] || (un[r.description] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
+  const un = {}; BR.filter(r => r.kind === "expense" && r.category === "غير مصنف").forEach(r => { const x = un[r.description] || (un[r.description] = [0, 0]); x[0]++; x[1] += Number(r.amount); });
   const ue = Object.entries(un).sort((a, b) => b[1][1] - a[1][1]);
   $("brrUnTag").textContent = ue.length ? `${ue.length} بيان • ${fmt(ue.reduce((s, x) => s + x[1][1], 0))}` : "";
   $("brrUn").innerHTML = !ue.length ? '<div class="empty">✅ كل المصروفات مصنفة</div>' :
@@ -5327,16 +5443,60 @@ function brRenderRep() {
     return [d, fmt(x.inc), fmt(x.exp), fmt(x.dep), fmt(x.net || 0),
       rb ? `<b>${fmt(rb.bal)}</b>${Math.abs(rb.diff) > 0.5 ? ` <span class="tag amber" title="الرصيد المكتوب في الشيت يختلف عن الحساب بـ ${fmt(rb.diff)} — تم اعتماد رصيد الشيت">⚠ ${fmt(rb.diff)}</span>` : ""}` : "—"]; }), [1, 2, 3, 4]);
 }
-function brExport() {
-  const [f, t] = brRange(brrPeriod, "brrFrom", "brrTo");
-  const E = brrRows.filter(r => r.kind === "expense"), r2 = v => +Number(v).toFixed(2);
-  const by = (key) => { const o = {}; E.forEach(r => { const x = o[r[key]] || (o[r[key]] = [0, 0]); x[0]++; x[1] += Number(r.amount); }); return Object.entries(o).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => [k, v[0], r2(v[1])]); };
-  exportCsv({ title: "دفتر المطعم " + (brrPeriod === "all" ? "(الكل)" : f + " إلى " + t), sub: "المصروفات اليومية والمبيعات النقدية", tables: [
-    { title: "حسب القسم", cols: ["القسم", "الحركات", "المبلغ"], rows: by("category") },
-    { title: "حسب الصنف", cols: ["الصنف", "الحركات", "المبلغ"], rows: by("item") },
-    { title: "الحركات", cols: ["التاريخ", "النوع", "البيان", "الصنف", "القسم", "رقم الفاتورة", "المبلغ", "رصيد الشيت", "الحالة", "ملاحظات"],
-      rows: brrRows.map(r => [r.entry_date, (BR_KIND[r.kind] || [r.kind])[0], r.description, r.item, r.category, r.invoice_no || "", r2(r.amount), r.sheet_balance == null ? "" : r2(r.sheet_balance), (BR_ST[r.status] || [r.status])[0], r.note || ""]) }] });
+// ---------- مطابقة البحث: البيان، الصنف، القسم، الملاحظات، رقم الفاتورة/المرجع، المسجِّل، أو المبلغ
+function brMatch(r, q) {
+  q = String(q || "").trim(); if (!q) return true;
+  const n = Number(q.replace(/,/g, ""));
+  if (q && !isNaN(n) && /^[\d.,]+$/.test(q) && Math.abs(Number(r.amount) - n) < 0.005) return true;
+  return brNorm([r.description, r.item, r.category, r.note, r.invoice_no, r.ref_no, r.created_name].filter(Boolean).join(" ")).includes(brNorm(q));
 }
+const brR2 = v => +Number(v || 0).toFixed(2);
+const brMovesTable = (rows, title) => ({ title, cols: ["التاريخ", "النوع", "البيان", "الصنف", "القسم", "رقم الفاتورة", "التأثير", "المبلغ", "رصيد الشيت", "الحالة", "ملاحظات"],
+  num: [false, false, false, false, false, false, false, true, true, false, false],
+  rows: rows.map(r => [r.entry_date, (BR_KIND[r.kind] || [r.kind])[0], r.description, r.item, r.category, r.invoice_no || r.ref_no || "", brDir(r) > 0 ? "زيادة" : "نقص", brR2(brMove(r)), r.sheet_balance == null ? "" : brR2(r.sheet_balance), (BR_ST[r.status] || [r.status])[0], r.note || ""]),
+  styles: rows.map(() => "") });
+function brSumRows(rows) {
+  const T = brTotals(rows), bank = brIsBank();
+  return [[bank ? "الوارد" : "المبيعات النقدية", brR2(T.inc)], [bank ? "إيداعات نقدية" : "الإيداعات البنكية", brR2(T.dep)], [bank ? "المنصرف" : "المصروفات", brR2(T.exp)],
+    [bank ? "تسويات" : "فرق الخزينة", brR2(T.adj)], ["صافي الحركة", brR2(T.net)], ["عدد الحركات", T.n]];
+}
+function brBookName() { return brIsBank() ? "دفتر البنك (الإنماء)" : "دفتر المطعم"; }
+// تقرير صفحة «الحركات والتسجيل» بالفلاتر الحالية
+function brListReport() {
+  const rows = brFiltered(), [f, t] = brRange(brPeriod, "brFrom", "brTo");
+  const flt = [$("brQ").value.trim() && "بحث: " + $("brQ").value.trim(), $("brFKind").value && (BR_KIND[$("brFKind").value] || [""])[0], $("brFCat").value, $("brFItem").value, $("brFStatus").value && (BR_ST[$("brFStatus").value] || [""])[0]].filter(Boolean);
+  const run = brRun && !flt.length ? brRun : null;
+  const sum = brSumRows(rows); if (run) { sum.unshift(["رصيد أول الفترة", brR2(run.start)]); sum.push([brIsBank() ? "رصيد البنك (نهاية الفترة)" : "رصيد الخزنة (نهاية الفترة)", brR2(run.end)]); }
+  return { title: `${brBookName()} — الحركات`, sub: `${f} ← ${t}${flt.length ? " • " + flt.join(" • ") : ""}`, summary: "",
+    tables: [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: sum, styles: sum.map(() => "") }, brMovesTable(rows, "الحركات")],
+    generated_at: new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) };
+}
+// تقرير صفحة «التحليل والتصنيف» بالقسم/الصنف/البحث الحالي
+function brRepReport() {
+  const [f, t] = brRange(brrPeriod, "brrFrom", "brrTo"), c = $("brrCat").value, iv = $("brrItem").value, Q = $("brrSearch").value.trim();
+  const BR = Q ? brrRows.filter(r => brMatch(r, Q)) : brrRows;
+  const rows = BR.filter(r => r.kind !== "expense" || ((!c || r.category === c) && (!iv || r.item === iv)));
+  const E = rows.filter(r => r.kind === "expense"), totE = E.reduce((s, r) => s + Number(r.amount), 0);
+  const grp = (L, key) => { const o = {}; L.forEach(r => { const x = o[r[key]] || (o[r[key]] = [0, 0]); x[0]++; x[1] += Number(r.amount); }); const tot = Object.values(o).reduce((s, x) => s + x[1], 0);
+    return Object.entries(o).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => [k, v[0], brR2(v[1]), tot ? Math.round(1000 * v[1] / tot) / 10 + "%" : "—"]); };
+  const days = {}; rows.forEach(r => { const d = days[r.entry_date] || (days[r.entry_date] = { inc: 0, exp: 0, dep: 0, net: 0 }); const a = Number(r.amount);
+    d.net += brMove(r); if (r.kind === "expense") d.exp += a; else if (r.kind === "income") d.inc += a; else if (r.kind === "deposit") d.dep += a; });
+  const run = !c && !iv && !Q ? brrRun : null, bank = brIsBank();
+  const sum = brSumRows(rows); if (run) { sum.unshift(["رصيد أول الفترة", brR2(run.start)]); sum.push([bank ? "رصيد البنك (نهاية الفترة)" : "رصيد الخزنة (نهاية الفترة)", brR2(run.end)]); }
+  const its = {}; E.forEach(r => { const x = its[r.item] || (its[r.item] = { n: 0, a: 0, cat: r.category }); x.n++; x.a += Number(r.amount); });
+  const tables = [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: sum },
+    { title: bank ? "المنصرف حسب القسم" : "المصروفات حسب القسم", cols: ["القسم", "الحركات", "المبلغ", "النسبة"], num: [false, true, true, false], rows: grp(E, "category") },
+    { title: "الأصناف", cols: ["الصنف", "القسم", "المرات", "المبلغ", "المتوسط", "النسبة"], num: [false, false, true, true, true, false],
+      rows: Object.entries(its).sort((a, b) => b[1].a - a[1].a).map(([n, x]) => [n, x.cat, x.n, brR2(x.a), brR2(x.a / x.n), totE ? Math.round(1000 * x.a / totE) / 10 + "%" : "—"]) }];
+  if (bank) tables.push({ title: "مصادر الوارد", cols: ["المصدر", "الحركات", "المبلغ", "النسبة"], num: [false, true, true, false], rows: grp(rows.filter(r => r.kind === "income" || r.kind === "deposit"), "category") });
+  tables.push({ title: "الأيام", cols: bank ? ["اليوم", "الوارد", "المنصرف", "إيداع نقدي", "الصافي", "رصيد البنك"] : ["اليوم", "المبيعات النقدية", "المصروفات", "الإيداع", "الصافي", "رصيد الخزينة"],
+    num: [false, true, true, true, true, true], rows: Object.keys(days).sort().map(d => { const x = days[d], rb = run && run.days[d]; return [d, brR2(x.inc), brR2(x.exp), brR2(x.dep), brR2(x.net), rb ? brR2(rb.bal) : ""]; }) });
+  tables.push(brMovesTable(rows, Q ? `الحركات المطابقة لـ «${Q}»` : "الحركات"));
+  tables.forEach(t => t.styles = t.styles || t.rows.map(() => ""));
+  return { title: `${brBookName()} — التحليل والتصنيف`, sub: `${brrPeriod === "all" ? "كل الفترات" : f + " ← " + t}${[c, iv, Q && "بحث: " + Q].filter(Boolean).map(x => " • " + x).join("")}`, summary: "", tables,
+    generated_at: new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) };
+}
+function brExport() { exportCsv(brRepReport()); }
 
 // ----------------------------------------------------------------- الاستيراد من Excel
 let brImp = null;
@@ -6225,7 +6385,9 @@ function waFill(tpl, c) {
 function waSegment() {
   const seg = $("waSeg").value, n = Number($("waDays").value || 30), q = $("waSearch").value.trim().toLowerCase();
   let L = customers.filter(c => !c.no_offers && waIntl(c.phone).length >= 11);
-  const ds = c => daysSince(c.last_order);
+  // العملاء بدون تاريخ آخر طلب (مسجلون قديماً أو منقولون من برنامج آخر): نأخذ تاريخ تسجيلهم، وإن لم يوجد نعتبرهم «غائبين منذ مدة طويلة»
+  const noDate = $("waNoDate") ? $("waNoDate").checked : true;
+  const ds = c => { const d = c.last_order || c.created_at; if (d) return daysSince(d); return noDate ? 99999 : null; };
   if (seg.startsWith("tag:")) L = L.filter(c => (c.tags || "").trim() === seg.slice(4));
   else switch (seg) {
     case "vip": L = L.filter(c => /VIP/i.test(c.tags || "") || Number(c.total_spent) >= 1000); break;
@@ -6274,7 +6436,7 @@ function waRender() {
     shown.map(c => { const st = waDone.has(c.phone) ? '<span class="tag green">✔ تم</span>' : waSkip.has(c.phone) ? '<span class="tag">⏭ تخطي</span>' : "";
       return `<tr data-ph="${esc(c.phone)}" class="${waNext() && waNext().phone === c.phone ? "wa-next" : ""}"><td><input type="checkbox" data-w="${esc(c.phone)}" ${waSel.has(c.phone) ? "checked" : ""}></td>
       <td>${esc(c.name || "—")}${c.tags ? ` <span class="tag">${esc(c.tags)}</span>` : ""}</td><td class="n" dir="ltr">${esc(c.phone)}</td><td class="n">${Number(c.points) ? fmtQ(c.points) : "0"}</td>
-      <td class="hm n">${c.last_order ? esc(String(c.last_order).slice(0, 10)) : ""}</td><td>${st}</td></tr>`; }).join("") + "</table>"
+      <td class="hm n">${c.last_order ? esc(String(c.last_order).slice(0, 10)) : c.created_at ? `<span class="note" title="لا يوجد تاريخ طلب — هذا تاريخ التسجيل">📇 ${esc(String(c.created_at).slice(0, 10))}</span>` : '<span class="note">غير مسجل</span>'}</td><td>${st}</td></tr>`; }).join("") + "</table>"
     : '<div class="empty">لا يوجد عملاء في هذه الشريحة (غير الراغبين بالعروض مستبعدون)</div>';
   $("waTbl").querySelectorAll("[data-w]").forEach(b => b.onchange = () => { b.checked ? waSel.add(b.dataset.w) : waSel.delete(b.dataset.w); waStatus(); });
   if ($("waAllBox")) $("waAllBox").onchange = () => { waList.forEach(c => $("waAllBox").checked ? waSel.add(c.phone) : waSel.delete(c.phone)); waRender(); };
@@ -6316,6 +6478,7 @@ function waBind() {
   $("waSeg").onchange = () => { const s = WA_SEGS.find(x => x[0] === $("waSeg").value), cur = $("waMsg").value.trim();
     if (s && (!cur || WA_TEMPLATES.some(t => t[1].trim() === cur))) { $("waTpl").value = String(s[2]); $("waTpl").onchange(); } waReload(true); };
   $("waDays").oninput = () => waReload(true);
+  $("waNoDate").onchange = () => waReload(true);
   $("waSearch").oninput = () => waReload(false);
   $("waSelAll").onclick = () => { waList.forEach(c => waSel.add(c.phone)); waRender(); };
   $("waSelNone").onclick = () => { waSel.clear(); waRender(); };
@@ -6341,6 +6504,30 @@ function waBind() {
 }
 
 waBind();
+// ---------------------------------------------------------------- 🌊 نسيم البحر: أسماك وفقاعات وأمواج متحركة (خفيفة — CSS فقط)
+const FX_FISH = (body, belly, fin) => `<svg viewBox="0 0 64 34" aria-hidden="true"><defs><linearGradient id="g${body.slice(1)}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${body}"/><stop offset="1" stop-color="${belly}"/></linearGradient></defs>
+  <path d="M46 17 L63 4 Q58 17 63 30 Z" fill="${fin}"/><ellipse cx="27" cy="17" rx="22" ry="12.5" fill="url(#g${body.slice(1)})"/>
+  <path d="M24 6 Q31 1 37 7 Z" fill="${fin}"/><path d="M26 28 Q31 33 35 27 Z" fill="${fin}" opacity=".85"/><path d="M33 9 Q37 17 33 25" stroke="rgba(255,255,255,.55)" stroke-width="2" fill="none"/>
+  <circle cx="13" cy="14" r="3.2" fill="#fff"/><circle cx="12.4" cy="14" r="1.8" fill="#123c6b"/><path d="M6 19 Q9 21 12 19" stroke="#123c6b" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>`;
+function fxWaves(cls, c1, c2) {
+  let d = "M0 45"; for (let x = 0; x < 2880; x += 240) d += ` Q ${x + 60} 15 ${x + 120} 45 T ${x + 240} 45`;
+  return `<svg class="${cls}" viewBox="0 0 2880 90" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wv${cls}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><path d="${d} L2880 90 L0 90 Z" fill="url(#wv${cls})"/></svg>`;
+}
+function seaFx(host, fixed) {
+  if (!host || host.querySelector(":scope > .sea-fx")) return;
+  const d = document.createElement("div"); d.className = "sea-fx"; d.setAttribute("aria-hidden", "true");
+  let h = '<div class="sun"></div>';
+  h += `<div class="fish f1">${FX_FISH("#F2B33D", "#f8d27e", "#e39b1c")}</div><div class="fish f2">${FX_FISH("#12C2C2", "#7fe3e3", "#0e9c9c")}</div>`;
+  h += `<div class="fish f3">${FX_FISH("#FF7A5C", "#ffb7a6", "#e2583a")}</div><div class="fish f4">${FX_FISH("#1C5596", "#5f93d1", "#123c6b")}</div>`;
+  for (let i = 0; i < 12; i++) h += `<span class="bubble" style="left:${(i * 8.3 + Math.random() * 6).toFixed(1)}%;animation-duration:${(11 + Math.random() * 12).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s"></span>`;
+  h += `<div class="waves">${fxWaves("w1", "rgba(18,194,194,.28)", "rgba(28,85,150,.18)")}${fxWaves("w2", "rgba(191,235,251,.6)", "rgba(18,194,194,.25)")}</div>`;
+  d.innerHTML = h;
+  host.prepend(d);
+}
+seaFx($("app"), true); seaFx($("login"));
+try { if (localStorage.getItem("gs-fx") === "off") document.body.classList.add("fx-off"); } catch (e) {}
+if ($("fxBtn")) $("fxBtn").onclick = () => { const off = document.body.classList.toggle("fx-off"); try { localStorage.setItem("gs-fx", off ? "off" : "on"); } catch (e) {} toast(off ? "تم إيقاف الحركة 🐟" : "🐟 الأسماك تسبح من جديد"); };
+
 const WEB_PERMS = [
   ["web.sales", "📊 المبيعات والتقارير والطلبات"], ["web.purchase", "🛒 طلبات الشراء"], ["web.count", "⚖ الجرد"], ["web.stock", "📦 المخزون والمواد الخام"],
   ["web.suppliers", "🚚 الموردون والمشتريات"], ["web.customers", "⭐ العملاء والعروض"], ["web.menu", "🍽 الأصناف والأسعار"], ["web.hr", "👥 الموظفون والرواتب"],
