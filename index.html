@@ -174,6 +174,7 @@
   .pm-grp > summary { list-style: none; cursor: pointer; padding: 10px 14px; font-weight: 800; display: flex; align-items: center; gap: 10px; background: var(--bg); }
   .pm-grp > summary::-webkit-details-marker { display: none; }
   .pm-grp > summary .cnt { margin-inline-start: auto; font-size: .82rem; font-weight: 700; color: var(--muted); }
+  #olList tr.ol-wait td { background: rgba(255, 196, 87, .16); }
   .br-form { grid-template-columns: repeat(4, 1fr); } .br-form .wide { grid-column: span 2; }
   @media (max-width: 900px) { .br-form { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 640px) { .br-form { grid-template-columns: 1fr; } .br-form .wide { grid-column: auto; } }
@@ -439,6 +440,7 @@
     <button data-g="sales" data-v="reports">🐟 لوحة غاوي سمك</button>
     <button data-g="sales" data-v="rep_sales">📑 تقارير</button>
     <button data-g="ops" data-v="track">⏱ التجهيز</button>
+    <button data-g="ops" data-v="online">🌐 الطلب أونلاين <span class="badge hidden" id="olBadge"></span></button>
     <button data-g="ops" data-v="log">📨 سجل التعديلات <span class="badge hidden" id="pendingBadge"></span></button>
     <button data-g="menu" data-v="products">🍽 الأصناف والأسعار</button>
     <button data-g="menu" data-v="offers">🎁 العروض والكوبونات</button>
@@ -576,6 +578,21 @@
     </div>
   </main></section>
 
+  <!-- ================= 🌐 الطلب أونلاين ================= -->
+  <section class="view" id="v-online"><main>
+    <div class="card">
+      <h2>🌐 الطلب أونلاين (توصيل / استلام / مسبق) <span class="note" style="font-weight:600">يتحدث تلقائياً كل 15 ثانية</span></h2>
+      <div class="toolbar">
+        <label class="note">من</label><input type="date" class="fld" id="olFrom" style="max-width:160px">
+        <label class="note">إلى</label><input type="date" class="fld" id="olTo" style="max-width:160px">
+        <button class="btn" id="olGo">عرض</button><button class="btn ghost" id="olToday">اليوم</button>
+        <input class="fld" id="olQ" placeholder="🔍 اسم / جوال / صنف / رقم طلب" style="max-width:260px">
+      </div>
+      <div class="bar" id="olChips" style="margin-top:8px"><button class="chip on" data-f="all">الكل</button><button class="chip" data-f="waiting">⏳ بانتظار الاعتماد</button><button class="chip" data-f="scheduled">📅 مسبق مؤكد</button><button class="chip" data-f="accepted">✅ معتمد</button><button class="chip" data-f="rejected">✖ مرفوض</button></div>
+      <div class="kpis" id="olKpis" style="margin-top:10px"></div>
+    </div>
+    <div class="card"><div class="scroll" style="max-height:none" id="olList"></div></div>
+  </main></section>
   <!-- ================= إرسال العروض للعملاء (واتساب) ================= -->
   <section class="view" id="v-cuwa"><main>
     <div class="card">
@@ -1698,6 +1715,7 @@ function showView(v) {
   if (v === "social") loadSocial();
   if (v === "admin") loadAdmin();
   if (v === "track") loadTrack();
+  if (v === "online") olInit();
   if (v === "screens") loadScreensView();
   if (v === "apex") loadApex();
   if (v === "total") loadTotal();
@@ -1741,6 +1759,7 @@ function reloadView() {
   if (view === "customers") loadCustomers(); if (view === "suppliers") loadSuppliers(); if (view === "stock") loadStockView(); if (view === "acc") loadAccounts();
   if (view === "hr") loadHr(); if (view === "inv") loadInv(); if (view === "social") loadSocial(); if (view === "admin") loadAdmin();
   if (view === "track") loadTrack();
+  if (view === "online") loadOnline(true);
 }
 async function updatePendingBadge() {
   const { count } = await sb.from("pos_commands").select("id", { count: "exact", head: true }).eq("status", "pending");
@@ -4101,8 +4120,14 @@ async function prForm(r, preset) {
       (gs.length > 1 ? "\n\n📋 *ملخص الأقسام*\n" + gs.map(g => `• ${g.c || "عام"}: ${g.ls.length} صنف — ${qtySum(g.ls)}`).join("\n") : "") +
       `\n\n✅ *إجمالي الأصناف: ${all}* في ${gs.length} قسم` + ($("prNote").value.trim() ? `\n📝 ${$("prNote").value.trim()}` : "") + "\nنرجو التأكيد وموعد التوريد 🙏";
   };
+  const prPayload = extra2 => Object.assign({ id: r ? r.id : 0, day: $("prDay").value, supplier_id: Number($("prSup").value), note: $("prNote").value.trim(), lines: lines() }, extra2 || {});
+  // الإرسال واتساب أو الطباعة/PDF = حفظ الطلب بحالة «مرسل» (ولا يبقى في المحفوظة) + إشعار في برنامج الكاشير
+  const prSent = async to => {
+    if (r && r.status === "مستلم") return;
+    if (await send({ kind: "pr.save", payload: prPayload({ mark_sent: true, sent_to: to }) })) { toast("✔ تم حفظ الطلب وتغيرت حالته إلى (مرسل)", 4000); $("dlg").close(); }
+  };
   $("prSave").onclick = async () => {
-    const payload = { id: r ? r.id : 0, day: $("prDay").value, supplier_id: Number($("prSup").value), note: $("prNote").value.trim(), lines: lines() };
+    const payload = prPayload();
     if (!payload.lines.length) { toast("اكتب الكمية المطلوبة لصنف واحد على الأقل"); return; }
     if (await send({ kind: "pr.save", payload })) $("dlg").close();
   };
@@ -4114,9 +4139,10 @@ async function prForm(r, preset) {
     else phone = (prData && prData.manager_phone) || "";
     phone = String(phone).replace(/\D/g, "").replace(/^0/, "966");
     window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(text()), "_blank");
-    if (r && r.status !== "مرسل") send({ kind: "pr.status", payload: { id: r.id, status: "مرسل", sent_to: sup && sup.phone ? sup.name : "مسئول المشتريات" } });
+    prSent(sup && sup.phone ? sup.name : "مسئول المشتريات");
   };
-  $("prPrint").onclick = () => printReport(repFromRows("طلب شراء" + (r ? " رقم " + r.id : ""), $("prDay").value + (sup => sup ? " • " + sup.name : "")(suppliers.find(s => s.supplier_id === Number($("prSup").value))),
+  $("prPrint").onclick = () => { if (!lines().length) { toast("اكتب الكمية المطلوبة لصنف واحد على الأقل"); return; } prPrintNow(); prSent("PDF / طباعة"); };
+  const prPrintNow = () => printReport(repFromRows("طلب شراء" + (r ? " رقم " + r.id : ""), $("prDay").value + (sup => sup ? " • " + sup.name : "")(suppliers.find(s => s.supplier_id === Number($("prSup").value))),
     ["م", "القسم", "الصنف", "الكمية", "الوحدة"],
     groups().flatMap(g => [...g.ls.map((l, i) => [i + 1, g.c, l.name, fmtQ(l.qty), l.unit]), ["", g.c, `مجموع ${g.c || "القسم"} (${g.ls.length} صنف)`, qtySum(g.ls), ""]])
       .concat([["", "", `✅ إجمالي الأصناف: ${groups().reduce((a, g) => a + g.ls.length, 0)}`, "", ""]]), []));
@@ -5737,6 +5763,7 @@ const PERM_TREE = [
   ["🧮 الإجمالي العام", [["v.total", "الإجمالي العام (البرنامجين)", ["web.sales"]], ["v.apex", "مبيعات Apex", ["web.sales"]], ["v.reports", "لوحة غاوي سمك", ["web.sales"]],
     ["v.rep_sales", "📑 تقارير المبيعات", ["web.sales"]], ["act.orders", "✏ تعديل طريقة الدفع وحالة الطلبات", ["web.sales"]]]],
   ["📑 مركز التقارير", [["v.track", "التجهيز (متابعة الطلبات)", ["web.sales"]], ["v.log", "سجل التعديلات", []]]],
+  ["🌐 الطلب أونلاين", [["v.online", "عرض الطلبات أونلاين ومتابعتها (والإيصالات)", ["web.online"]], ["act.online", "✔ اعتماد ورفض الطلبات من الموقع", ["web.online"]]]],
   ["🍽 الأصناف والأسعار", [["v.products", "عرض الأصناف والأسعار", ["web.menu"]], ["act.menu", "✏ تعديل الأصناف والأسعار", ["web.menu"]],
     ["v.offers", "عرض العروض والكوبونات", ["web.customers"]], ["act.offers", "✏ إضافة وتعديل العروض والكوبونات", ["web.customers"]],
     ["v.stock", "عرض المخزون", ["web.stock"]], ["act.stock", "✏ حركات المخزون وتعديل المواد", ["web.stock"]],
@@ -5788,6 +5815,7 @@ function kindAct(k) {
   if (["hr.emp.upsert", "hr.move.add", "hr.move.delete", "hr.pay.edit", "hr.payroll.unapprove", "hr.stop.save", "hr.stop.delete", "hr.stop.return"].includes(k)) return "act.hr";
   if (["social.hashtags", "social.link", "social.post.add", "social.post.delete"].includes(k)) return "act.social";
   if (["order.payment", "order.track"].includes(k)) return "act.orders";
+  if (["online.accept", "online.reject"].includes(k)) return "act.online";
   return null;
 }
 
@@ -6891,13 +6919,114 @@ seaFx($("app"), true); seaFx($("login"));
 try { if (localStorage.getItem("gs-fx") === "off") document.body.classList.add("fx-off"); } catch (e) {}
 if ($("fxBtn")) $("fxBtn").onclick = () => { const off = document.body.classList.toggle("fx-off"); try { localStorage.setItem("gs-fx", off ? "off" : "on"); } catch (e) {} toast(off ? "تم إيقاف الحركة 🐟" : "🐟 الأسماك تسبح من جديد"); };
 
+// =====================================================================
+//  🌐 الطلب أونلاين (صفحة order.html) — متابعة الطلبات من الموقع + اعتماد/رفض حسب الصلاحية
+//  الطلبات في جدول qr_orders برقم طاولة 0 • الاعتماد يُنفذ في برنامج الكاشير (يطبع للمطبخ)
+// =====================================================================
+const OL_ST = { new: ["📨 وصل الآن", "amber"], waiting: ["⏳ بانتظار الاعتماد", "amber"], scheduled: ["📅 مسبق مؤكد", "green"], accepted: ["✅ معتمد", "green"], rejected: ["✖ مرفوض", "red"] };
+const OL_PAY = { cash: "💵 كاش", card: "💳 شبكة", transfer: "🏦 تحويل" };
+let olRows = [], olFilter = "all", olTimer = null, olBadgeTimer = null;
+const olDay = d => new Date(Date.parse(d)).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+const olTime = d => new Date(Date.parse(d)).toLocaleTimeString("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit" });
+const olToday = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+
+function olInit() {
+  if (!$("olFrom").value) { $("olFrom").value = olToday(); $("olTo").value = olToday(); }
+  loadOnline();
+  clearInterval(olTimer);
+  olTimer = setInterval(() => { if (view === "online" && !document.hidden) loadOnline(true); }, 15000);
+}
+async function loadOnline(quiet) {
+  if (!quiet) $("olList").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>';
+  try {
+    olRows = await all(() => sb.from("qr_orders").select("id,status,created_at,daily_no,total,reason,payload,handled_at").eq("table_no", 0)
+      .gte("created_at", $("olFrom").value + "T00:00:00+03:00").lte("created_at", $("olTo").value + "T23:59:59+03:00").order("created_at", { ascending: false }));
+  } catch (e) {
+    $("olList").innerHTML = `<div class="empty">⚠ شغّل ملفي SQL رقم 21 و 22 في Supabase لتفعيل الطلب أونلاين<br><small>${esc(e.message || e)}</small></div>`;
+    return;
+  }
+  olPaint();
+}
+function olPaint() {
+  const q = ($("olQ").value || "").trim().toLowerCase();
+  const pend = r => r.status === "new" || r.status === "waiting";
+  const rows = olRows.filter(r => (olFilter === "all" || (olFilter === "waiting" ? pend(r) : r.status === olFilter))
+    && (!q || JSON.stringify(r.payload || {}).toLowerCase().includes(q) || String(r.daily_no || "").includes(q)));
+  const ok = olRows.filter(r => r.status === "accepted" || r.status === "scheduled");
+  const sum = ok.reduce((a, r) => a + Number(r.total || (r.payload || {}).estimate || 0), 0);
+  const waitN = olRows.filter(pend).length;
+  $("olKpis").innerHTML = [["📥 كل الطلبات", olRows.length], ["⏳ بانتظار الاعتماد", waitN], ["✅ معتمد / مسبق", ok.length], ["💰 قيمة المعتمد", fmt(sum) + " ر.س"],
+    ["🛵 توصيل", ok.filter(r => (r.payload || {}).mode === "delivery").length], ["✖ مرفوض", olRows.filter(r => r.status === "rejected").length]]
+    .map(([t, v]) => `<div class="kpi"><div class="l">${t}</div><div class="v">${v}</div></div>`).join("");
+  document.querySelectorAll("#olChips .chip").forEach(c => c.classList.toggle("on", c.dataset.f === olFilter));
+  olSetBadge(olRows.filter(pend).length && $("olTo").value >= olToday() ? waitN : 0);
+  const act = canAct("act.online");
+  $("olList").innerHTML = rows.length ? `<table><tr><th>الوقت</th><th>العميل</th><th>النوع والموعد</th><th>الأصناف</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th></th></tr>` + rows.map(r => {
+    const p = r.payload || {}, s = OL_ST[r.status] || [r.status, ""];
+    const items = (p.items || []).map(i => `${fmtQ(i.qty)}× ${esc(i.name || "")}${i.cooking || i.note ? ` <small class="note">(${esc([i.cooking, i.note].filter(Boolean).join(" • "))})</small>` : ""}`).join("<br>");
+    const phone = String(p.phone || "").replace(/\D/g, "").replace(/^0/, "966");
+    return `<tr${pend(r) ? ' class="ol-wait"' : ""}><td class="n">${olTime(r.created_at)}${r.handled_at ? `<br><small class="note">${trMin(r.created_at, r.handled_at)} د</small>` : ""}</td>
+      <td><b>${esc(p.customer || "—")}</b><br><a href="https://wa.me/${phone}" target="_blank" rel="noopener" dir="ltr">${esc(p.phone || "")}</a></td>
+      <td>${p.mode === "delivery" ? "🛵 توصيل" : "🏃 استلام"}${p.when ? `<br><b>📅 ${olDay(p.when)}</b>` : "<br>⚡ الآن"}${p.mode === "delivery" && p.address ? `<br><small class="note">📍 ${esc(p.address)}</small>${p.loc ? ` <a href="${esc(p.loc)}" target="_blank" rel="noopener">الخريطة</a>` : ""}` : ""}</td>
+      <td class="wrap">${items}${p.note ? `<div class="note" style="margin:0">📝 ${esc(p.note)}</div>` : ""}</td>
+      <td class="n">${r.daily_no ? `<b>#${r.daily_no}</b><br>` : ""}${fmt(r.total || p.estimate || 0)}</td>
+      <td>${OL_PAY[p.pay] || "—"}${p.receipt ? `<br><button class="btn sm ghost" data-rc="${esc(p.receipt)}">📎 الإيصال</button>` : ""}</td>
+      <td><span class="tag ${s[1]}">${s[0]}</span>${r.reason ? `<div class="note" style="margin:0">${esc(r.reason)}</div>` : ""}</td>
+      <td style="white-space:nowrap">${act && pend(r) ? `<button class="btn sm green" data-ok="${r.id}">✔ اعتماد</button> <button class="btn sm red" data-no="${r.id}">✖ رفض</button>` : ""}</td></tr>`;
+  }).join("") + "</table>" : '<div class="empty">لا توجد طلبات أونلاين بهذا الفلتر في الفترة المحددة</div>';
+  $("olList").querySelectorAll("[data-rc]").forEach(b => b.onclick = async () => {
+    const { data, error } = await sb.storage.from("receipts").createSignedUrl(b.dataset.rc, 600);
+    if (error || !data) { toast("⚠ تعذر فتح الإيصال: " + (error ? error.message : "")); return; }
+    window.open(data.signedUrl, "_blank");
+  });
+  $("olList").querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => {
+    const r = olRows.find(x => x.id === b.dataset.ok), p = (r && r.payload) || {};
+    let paid = false;
+    if (p.pay === "transfer") paid = confirm("هل وصل مبلغ التحويل البنكي في الحساب؟\n\nموافق = يُسجل (تحويل بنكي) مدفوع\nإلغاء = يُسجل (غير مدفوع) وتُرسل للعميل بيانات الحساب");
+    if (!confirm(`اعتماد طلب ${p.customer || ""}؟\nيُسجل في برنامج الكاشير ويُطبع للمطبخ${p.when ? " (الطلب المسبق يُطبع قبل موعده)" : ""}.`)) return;
+    if (await send({ kind: "online.accept", payload: { id: b.dataset.ok, paid } })) setTimeout(() => loadOnline(true), 6000);
+  });
+  $("olList").querySelectorAll("[data-no]").forEach(b => b.onclick = () => {
+    openDlg("✖ رفض الطلب أونلاين", `<label>سبب الرفض (يظهر للعميل)</label>
+      <select class="fld" id="olWhy">${["بعض الأصناف غير متوفرة حالياً", "العنوان خارج نطاق التوصيل", "المطعم مشغول جداً حالياً، حاول بعد قليل", "لم يصل التحويل — تواصل معنا", "الموعد المطلوب غير متاح، تواصل معنا"].map(x => `<option>${x}</option>`).join("")}<option value="">✎ سبب آخر…</option></select>
+      <input class="fld hidden" id="olWhy2" placeholder="اكتب السبب" style="margin-top:6px">
+      <label style="margin-top:10px;display:block"><input type="checkbox" id="olNotify" checked> إرسال رسالة اعتذار للعميل واتساب (من جهاز الكاشير)</label>
+      <div class="actions"><button class="btn red" id="olRej">✖ رفض الطلب</button></div>`);
+    $("olWhy").onchange = () => $("olWhy2").classList.toggle("hidden", $("olWhy").value !== "");
+    $("olRej").onclick = async () => {
+      const reason = $("olWhy").value || $("olWhy2").value.trim();
+      if (!reason) { toast("اكتب السبب"); return; }
+      if (await send({ kind: "online.reject", payload: { id: b.dataset.no, reason, notify: $("olNotify").checked } })) { $("dlg").close(); setTimeout(() => loadOnline(true), 6000); }
+    };
+  });
+}
+function olSetBadge(n) { const b = $("olBadge"); if (!b) return; b.textContent = n || ""; b.classList.toggle("hidden", !n); }
+// شارة الطلبات المنتظرة على القائمة (لمن يملك الصلاحية) حتى خارج الشاشة
+async function olBadgeTick() {
+  if (typeof canView !== "function" || !canView("online") || !sb) return;
+  try {
+    const { count } = await sb.from("qr_orders").select("id", { count: "exact", head: true }).eq("table_no", 0).in("status", ["new", "waiting"]).gte("created_at", new Date(Date.now() - 86400e3).toISOString());
+    olSetBadge(count || 0);
+  } catch (e) {}
+}
+function olBind() {
+  $("olGo").onclick = () => loadOnline();
+  $("olToday").onclick = () => { $("olFrom").value = $("olTo").value = olToday(); loadOnline(); };
+  $("olQ").oninput = olPaint;
+  document.querySelectorAll("#olChips .chip").forEach(c => c.onclick = () => { olFilter = c.dataset.f; olPaint(); });
+  clearInterval(olBadgeTimer);
+  olBadgeTimer = setInterval(() => { if (view !== "online" && !document.hidden) olBadgeTick(); }, 30000);
+  setTimeout(olBadgeTick, 4000);
+}
+
+olBind();
 const WEB_PERMS = [
   ["web.sales", "📊 المبيعات والتقارير والطلبات"], ["web.purchase", "🛒 طلبات الشراء"], ["web.count", "⚖ الجرد"], ["web.stock", "📦 المخزون والمواد الخام"],
   ["web.suppliers", "🚚 الموردون والمشتريات"], ["web.customers", "⭐ العملاء والعروض"], ["web.menu", "🍽 الأصناف والأسعار"], ["web.hr", "👥 الموظفون والرواتب"],
-  ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"]];
+  ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"], ["web.online", "🌐 الطلب أونلاين"]];
 // الشاشة ← الصلاحيات التي تفتحها
 const VIEW_PERMS = { reports: ["web.sales"], center: ["web.sales"], track: ["web.sales"], products: ["web.menu"], offers: ["web.customers"], customers: ["web.customers"], suppliers: ["web.suppliers"],
-  stock: ["web.stock"], acc: ["web.accounts"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
+  stock: ["web.stock"], acc: ["web.accounts"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
 let me = { role: "owner", perms: [] };
 const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
@@ -6963,7 +7092,7 @@ function webUserForm(u) {
     if (c.checked && /^(branch|bank)\./.test(c.dataset.wp)) { const vb = document.querySelector(`[data-wp="${c.dataset.wp.split(".")[0]}.view"]`); if (vb) vb.checked = true; }
     gsync();
   });
-  const TPL = { rm: ["branch.view", "branch.add", "branch.import", "branch.edit", "branch.cats", "inv.pr", "act.pr", "inv.count", "act.count", "v.stock", "v.products", "v.track"],
+  const TPL = { rm: ["branch.view", "branch.add", "branch.import", "branch.edit", "branch.cats", "inv.pr", "act.pr", "inv.count", "act.count", "v.stock", "v.products", "v.track", "v.online"],
     bank: ["bank.view", "bank.add", "bank.import", "bank.edit", "bank.cats"],
     acc: ["v.acc", "act.acc", "v.expense", "act.expense", "v.rep_acc", "v.suppliers", "v.rep_sup", "branch.view", "branch.cats", "branch.approve"],
     view: PERM_TREE.flatMap(([, it]) => it.map(x => x[0]).filter(k => /^v\.|^inv\.|^(branch|bank)\.view$/.test(k))), none: [] };
