@@ -170,12 +170,28 @@ const waLink = text => cfg && cfg.wa ? `https://wa.me/${String(cfg.wa).replace(/
 // ---------------- ساعات العمل والمواعيد (بتوقيت الرياض) ----------------
 const hm = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const riyadhMin = ms => { const d = new Date(ms + RIYADH_OFFSET); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+// ساعات العمل: لكل يوم (cfg.hours، 0 = الأحد) أو ساعات موحدة (from / to). الدوام بعد منتصف الليل يتبع يوم بدايته
+const riyadhDow = ms => new Date(ms + RIYADH_OFFSET).getUTCDay();
+const dayH = d => { const h = cfg.hours && cfg.hours[String(d)]; if (!h || h.off) return null; const f = hm(h.from), t = hm(h.to); return f === null || t === null ? null : { f, t }; };
 function isOpenAt(ms) {
+  const m = riyadhMin(ms);
+  if (cfg.hours) {
+    const d = riyadhDow(ms), h = dayH(d), y = dayH((d + 6) % 7);
+    if (h && (h.f === h.t || (h.f < h.t ? m >= h.f && m < h.t : m >= h.f))) return true;
+    return !!(y && y.f > y.t && m < y.t);
+  }
   const f = hm(cfg.from), t = hm(cfg.to);
   if (f === null || t === null || f === t) return true;
-  const m = riyadhMin(ms);
   return f < t ? m >= f && m < t : m >= f || m < t;
 }
+// أقرب وقت تغيّر فيه الحالة (فتح أو إغلاق) خلال 8 أيام — لعرض «حتى» و«نفتح»
+function nextChange(fromMs) {
+  const now = isOpenAt(fromMs), step = 5 * 60000;
+  let t = Math.ceil(fromMs / step) * step;
+  for (let i = 0; i < 8 * 288; i++, t += step) if (isOpenAt(t) !== now) return t;
+  return null;
+}
+const whenLabel = ms => (dayLabel(ms) === "اليوم" ? "" : dayLabel(ms) + " ") + timeLabel(ms);
 const timeLabel = ms => new Date(ms).toLocaleTimeString("ar-SA-u-nu-latn", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 const hmLabel = s => { const v = hm(s); if (v === null) return ""; const d = Date.UTC(2026, 0, 1, Math.floor(v / 60), v % 60) - RIYADH_OFFSET; return timeLabel(d); };
 function dayLabel(ms) {
@@ -528,9 +544,9 @@ function showMenu() {
   renderMenu();
 }
 function paintOpenLine() {
-  const f = hmLabel(cfg.from), t = hmLabel(cfg.to);
+  const nc = nextChange(nowMs());
   $("openLine").innerHTML = cfg.paused ? `🔴 ${esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً")}`
-    : openNow() ? `🟢 مفتوح الآن${t ? " حتى " + t : ""}` : `🔴 مغلق الآن${f ? " • نفتح " + f : ""}${canSchedule() ? " • الطلب المسبق متاح" : ""}`;
+    : openNow() ? `🟢 مفتوح الآن${nc ? " حتى " + whenLabel(nc) : ""}` : `🔴 مغلق الآن${nc ? " • نفتح " + whenLabel(nc) : ""}${canSchedule() ? " • الطلب المسبق متاح" : ""}`;
 }
 function start2() { if (!mode || !store.get(MODE_KEY)) chooseMode(); else { later = !openNow(); showMenu(); } }
 
@@ -551,7 +567,7 @@ async function start() {
   cart = cart.filter(l => prod(l.productId));
   $("q").oninput = renderMenu;
   if (store.get(ORDER_KEY)) watchOrder();
-  else if (!openNow() && !canSchedule()) state(`<div class="ic">🌙</div><h2>${cfg.paused ? esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً") : "المطعم مغلق الآن"}</h2><p class="muted">${hmLabel(cfg.from) && !cfg.paused ? "نستقبل الطلبات من " + hmLabel(cfg.from) + " حتى " + hmLabel(cfg.to) : "حاول لاحقاً"}</p>${contactBtn("")}`);
+  else if (!openNow() && !canSchedule()) state(`<div class="ic">🌙</div><h2>${cfg.paused ? esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً") : "المطعم مغلق الآن"}</h2><p class="muted">${!cfg.paused && nextChange(nowMs()) ? "نستقبل الطلبات من " + whenLabel(nextChange(nowMs())) : "حاول لاحقاً"}</p>${contactBtn("")}`);
   else start2();
 }
 start();
