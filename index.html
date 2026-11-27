@@ -242,6 +242,9 @@
   .brf-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .brf-filters .brf-q { flex: 1 1 340px; min-width: 220px; } .brf-filters .brf-n { width: 110px; }
   .brf-tbl mark { background: #ffe58a; color: inherit; border-radius: 3px; padding: 0 2px; } .brf-tbl tr.brf-tot td { background: var(--foam); border-top: 2px solid var(--navy); }
   .wa-tbl tr[data-ph] { cursor: pointer; user-select: none; } .wa-tbl tr.wa-picked td { background: rgba(18,194,194,.10); } .wa-tbl tr.wa-picked.wa-next td { background: rgba(37,211,102,.18); }
+  .fld.br-fixed { background: #fff8d9 !important; border-color: #e6c35c !important; }
+  .wa-first { display: inline-flex; gap: 4px; align-items: center; } .wa-first input { width: 76px; }
+  .wa-count { background: linear-gradient(115deg, #178f9e, #1a7d98); color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 999px; font-size: 1rem; white-space: nowrap; }
   /* =================== 🌊 نسيم البحر — الوضع النهاري المشرق =================== */
   :root[data-theme="light"] {
     --navy: #1C5596; --navy-dark: #10355f; --sea: #179aa5; --foam: #e3eff4; --bg: #edf4f7; --card: #ffffff; --text: #142a3e; --muted: #56707f;
@@ -582,6 +585,8 @@
           <div class="toolbar">
             <input type="search" id="waSearch" placeholder="🔍 بحث في القائمة (الاسم أو الجوال أو التصنيف)">
             <button class="btn sm" id="waSelAll">☑ تحديد الكل</button><button class="btn sm gray" id="waSelNone">☐ إلغاء الكل</button>
+            <span class="wa-first"><input class="fld" type="number" id="waFirstN" min="1" value="50" title="عدد العملاء"><button class="btn sm ghost" id="waFirst" title="يلغي التحديد ثم يحدد أول هذا العدد من القائمة الظاهرة (ممن لم يُرسل لهم)">☑ تحديد أول العدد</button></span>
+            <span class="wa-count" id="waSelCount">✅ المحدد: 0</span>
           </div>
           <p class="note" style="margin:4px 0">🖱 اضغط على أي عميل واسحب الماوس لتحديد مجموعة مرة واحدة (أو لإلغائها) • Shift + ضغطة = تحديد من… إلى. غير الراغبين بالعروض مستبعدون تلقائياً.</p>
           <div class="scroll" id="waTbl" style="max-height:68vh"></div>
@@ -795,7 +800,7 @@
     <select class="fld" id="brrCat"><option value="">كل الأقسام</option></select>
     <select class="fld" id="brrItem"><option value="">كل الأصناف</option></select>
     <input type="search" class="fld" id="brrSearch" placeholder="🔎 بحث عن حركة أو اسم أو مبلغ…" style="min-width:220px">
-    <span style="flex:1"></span><button class="btn sm ghost" id="brrUnify" title="توحيد الكلمات المكتوبة بأكثر من شكل">🔤 توحيد الكتابة</button><button class="btn sm ghost" id="brrExport">📤 Excel</button><button class="btn sm ghost" id="brrPdf">🖨 PDF</button><button class="btn sm ghost" id="brrReload">⟳</button>
+    <span style="flex:1"></span><button class="btn sm ghost" id="brrUnify" title="توحيد الكلمات المكتوبة بأكثر من شكل">🔤 توحيد الكتابة</button><button class="btn sm ghost" id="brrSpell" title="اكتشاف الأخطاء الإملائية وتصحيحها دفعة واحدة + قاموس التصحيح التلقائي">✎ تصحيح إملائي</button><button class="btn sm ghost" id="brrExport">📤 Excel</button><button class="btn sm ghost" id="brrPdf">🖨 PDF</button><button class="btn sm ghost" id="brrReload">⟳</button>
   </div>
   <main>
     <div class="br-kpiwrap" id="brrKpis"></div>
@@ -833,7 +838,7 @@
         <select class="fld" id="brfStatus"><option value="">كل الحالات</option><option value="approved">✔ معتمد</option><option value="pending">⏳ بانتظار المراجعة</option><option value="rejected">✖ مرفوض</option></select>
         <input type="number" class="fld brf-n" id="brfMin" placeholder="مبلغ من" step="any"><input type="number" class="fld brf-n" id="brfMax" placeholder="إلى" step="any">
         <select class="fld" id="brfGroup"><option value="">بدون تجميع</option><option value="day">تجميع حسب اليوم</option><option value="month">حسب الشهر</option><option value="item">حسب الصنف</option><option value="category">حسب القسم</option><option value="kind">حسب النوع</option><option value="desc">حسب البيان</option></select>
-        <select class="fld" id="brfSort"><option value="">الأقدم أولاً</option><option value="desc">الأحدث أولاً</option><option value="amount">الأكبر مبلغاً</option></select>
+        <select class="fld" id="brfSort"><option value="desc">الأحدث أولاً</option><option value="asc">الأقدم أولاً</option><option value="amount">الأكبر مبلغاً</option></select>
         <button class="btn sm gray" id="brfClear">↺ مسح</button><button class="btn sm ghost" id="brfXls">📤 Excel</button><button class="btn sm ghost" id="brfPdf">🖨 PDF</button><button class="btn sm ghost" id="brfReload">⟳</button>
       </div>
     </div>
@@ -1327,7 +1332,7 @@ async function start() {
   if (isOwner() && /^https:/.test(location.protocol + "") && !window.GS_LOCAL) {
     const dir = location.origin + location.pathname.replace(/[^/]*$/, ""), trackUrl = dir + "track.html";
     // رابطا صفحة التتبع وصفحة طلب الطاولة (QR) تُحفظ في البرنامج تلقائياً
-    try { if (localStorage.getItem("gs-track-url2") !== trackUrl) { send([{ kind: "admin.setting", payload: { key: "TrackPageUrl", value: trackUrl } }, { kind: "admin.setting", payload: { key: "QrPageUrl", value: dir + "menu.html" } }, { kind: "admin.setting", payload: { key: "SignagePageUrl", value: dir + "screen.html" } }]).then(ok => { if (ok) localStorage.setItem("gs-track-url2", trackUrl); }); } } catch (e) {}
+    try { if (localStorage.getItem("gs-track-url3") !== trackUrl) { send([{ kind: "admin.setting", payload: { key: "TrackPageUrl", value: trackUrl } }, { kind: "admin.setting", payload: { key: "QrPageUrl", value: dir + "menu.html" } }, { kind: "admin.setting", payload: { key: "OnlinePageUrl", value: dir + "order.html" } }, { kind: "admin.setting", payload: { key: "SignagePageUrl", value: dir + "screen.html" } }]).then(ok => { if (ok) localStorage.setItem("gs-track-url3", trackUrl); }); } } catch (e) {}
   }
 }
 
@@ -1385,15 +1390,16 @@ async function loadTrack() {
     : '<div class="empty">لا توجد تقييمات بعد</div>';
 }
 async function loadQrOrders() {
-  const st = { new: ["📨 جديد", "amber"], waiting: ["⏳ بانتظار الاعتماد", "amber"], accepted: ["✅ مقبول", "green"], rejected: ["✖ مرفوض", "red"] };
+  const st = { new: ["📨 جديد", "amber"], waiting: ["⏳ بانتظار الاعتماد", "amber"], scheduled: ["📅 مسبق مؤكد", "green"], accepted: ["✅ مقبول", "green"], rejected: ["✖ مرفوض", "red"] };
+  const olType = p => !p ? "" : `${p.mode === "delivery" ? "🛵 توصيل" : "🏃 استلام"}${p.when ? " • 📅 " + new Date(p.when).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", weekday: "short", hour: "numeric", minute: "2-digit" }) : ""} • ${{ cash: "💵 كاش", card: "💳 شبكة", transfer: "🏦 تحويل" }[p.pay] || ""}`;
   try {
     const rows = await all(() => sb.from("qr_orders").select("id,table_no,status,created_at,daily_no,total,reason,payload,handled_at").gte("created_at", $("trFrom").value + "T00:00:00+03:00").lte("created_at", $("trTo").value + "T23:59:59+03:00").order("created_at", { ascending: false }));
     $("trQr").innerHTML = rows.length ? `<table><tr><th>الوقت</th><th>الطاولة</th><th>الأصناف</th><th>الحالة</th><th>الطلب</th><th>الإجمالي</th><th>وقت الاعتماد</th></tr>` +
       rows.map(r => { const s = st[r.status] || [r.status, ""], items = ((r.payload || {}).items || []).map(i => `${i.qty}× ${i.name || ""}`).join("، ");
-        return `<tr><td class="n">${trTime(r.created_at)}</td><td><b>${r.table_no}</b></td><td class="wrap">${esc(items)}${r.payload && r.payload.customer ? `<div class="note" style="margin:0">👤 ${esc(r.payload.customer)}</div>` : ""}</td>
+        return `<tr><td class="n">${trTime(r.created_at)}</td><td><b>${r.table_no === 0 ? "🌐 أونلاين" : r.table_no}</b></td><td class="wrap">${esc(items)}${r.payload && r.payload.customer ? `<div class="note" style="margin:0">👤 ${esc(r.payload.customer)}${r.table_no === 0 ? " • " + esc(r.payload.phone || "") + "<br>" + esc(olType(r.payload)) : ""}</div>` : ""}</td>
           <td><span class="tag ${s[1]}">${s[0]}</span>${r.reason ? `<div class="note" style="margin:0">${esc(r.reason)}</div>` : ""}</td><td>${r.daily_no ? "#" + r.daily_no : "—"}</td><td class="n">${r.total ? fmt(r.total) : "—"}</td>
           <td class="n">${r.handled_at ? trMin(r.created_at, r.handled_at) + " د" : "—"}</td></tr>`; }).join("") + "</table>"
-      : '<div class="empty">لا توجد طلبات طاولات في هذه الفترة</div>';
+      : '<div class="empty">لا توجد طلبات طاولات أو أونلاين في هذه الفترة</div>';
   } catch (e) { $("trQr").innerHTML = '<div class="empty">شغّل ملف SQL رقم 09 (09_qr_orders.sql) لتفعيل طلبات الطاولات</div>'; }
 }
 const trReport = () => repFromRows("تجهيز الطلبات", $("trFrom").value + " ← " + $("trTo").value, ["اليوم", "رقم الطلب", "النوع", "العميل", "وقت الطلب", "جاهز", "تسليم", "التجهيز (د)", "الانتظار (د)", "الإجمالي (د)", "التقييم", "ملاحظة العميل"],
@@ -1675,6 +1681,7 @@ function showView(v) {
   if (["branch", "branchrep", "branchimp", "branchfind", "bank", "bankrep", "bankimp", "bankfind"].includes(v)) {
     brSetBook(v.startsWith("bank") ? "inma" : "cash");
     if ((v === "branch" || v === "bank") && _prevV !== v) brResetToday();
+    if (_prevV !== v) brClearSearch();
     window._brPrevV = v;
     if (sec === "branch") loadBranch();
     if (sec === "branchrep") loadBranchRep();
@@ -3218,7 +3225,7 @@ async function loadWa() {
       ? card("دالة whatsapp", "✔ تعمل", "main") + card("رمز التحقق WA_VERIFY_TOKEN", ok(st.verify_token)) + card("رمز الإرسال WA_TOKEN", ok(st.token)) + card("مفتاح الربط", ok(st.function_key))
       : card("دالة whatsapp", "⚠ غير منشورة أو لا تستجيب")) +
     card("طلبات اليوم", today.length) + card("بانتظار الكاشير", orders.filter(o => o.status === "new").length) + card("أصناف غير مربوطة", map.filter(m => !m.product_id).length);
-  const stName = { new: "⏳ بانتظار الكاشير", imported: "✔ سُجل", failed: "⚠ فشل", ignored: "تم تجاهله" };
+  const stName = { new: "⏳ بانتظار اعتماد الكاشير", imported: "✔ اعتُمد وأُرسل للمطبخ", failed: "⚠ فشل", ignored: "✖ مرفوض / متجاهل" };
   $("tblWaOrders").innerHTML = orders.length ? "<table><tr><th>الوقت</th><th>العميل</th><th>الحالة</th><th>رقم الطلب</th><th>الإجمالي</th><th></th></tr>" + orders.map(o => `<tr>
       <td class="n">${esc(new Date(o.received_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17))}</td>
       <td>${esc(o.customer_name || "")}<br><small class="note" dir="ltr">${esc(o.from_phone || "")}</small>${o.note ? `<br><small class="note">💬 ${esc(o.note)}</small>` : ""}</td>
@@ -3236,8 +3243,8 @@ async function loadWa() {
     else opts.push(`<option value="${p.product_id}|">${esc(p.name_ar)}</option>`);
   });
   $("waUnmapped").textContent = map.filter(m => !m.product_id).length || "";
-  $("tblWaMap").innerHTML = map.length ? "<table><tr><th>رقم المنتج في الكتالوج</th><th>صنف البرنامج</th><th></th></tr>" + map.map(m => `<tr data-r="${esc(m.retailer_id)}">
-      <td dir="ltr"><b>${esc(m.retailer_id)}</b></td><td><select class="fld">${opts.join("")}</select></td><td><button class="btn sm">حفظ</button></td></tr>`).join("") + "</table>"
+  $("tblWaMap").innerHTML = map.length ? "<table><tr><th>صنف الكتالوج</th><th>صنف البرنامج</th><th></th></tr>" + map.map(m => `<tr data-r="${esc(m.retailer_id)}">
+      <td>${m.catalog_name ? `<b>${esc(m.catalog_name)}</b><br>` : ""}<small dir="ltr" class="note">${esc(m.retailer_id)}</small></td><td><select class="fld">${opts.join("")}</select></td><td><button class="btn sm">حفظ</button></td></tr>`).join("") + "</table>"
     : '<div class="empty">لا توجد أصناف تحتاج ربط ✔</div>';
   $("tblWaMap").querySelectorAll("tr[data-r]").forEach(tr => {
     const m = map.find(x => x.retailer_id === tr.dataset.r), sel = tr.querySelector("select");
@@ -5099,7 +5106,8 @@ function brSetBook(b) {
   if (b === brBook && brTexted) return;
   brTexted = true;
   brBook = b; BR_KIND = b === "cash" ? BR_KIND_CASH : BR_KIND_BANK;
-  brRows = []; brrRows = []; brSel.clear(); brMetaAt = 0; brImp = null;
+  brRows = []; brrRows = []; brSel.clear(); brMetaAt = 0; brImp = null; brAliasBook = null;
+  if (typeof brClearSearch === "function") brClearSearch();
   const bank = b !== "cash";
   const T = (id, txt) => { const el = $(id); if (el) el.innerHTML = txt; };
   T("brAddTitle", bank ? "➕ تسجيل حركات البنك" : "➕ تسجيل حركات");
@@ -5177,6 +5185,7 @@ function initBranch() {
   $("brPdf").onclick = () => printReport(brListReport());
   let brrT = null; $("brrSearch").oninput = () => { clearTimeout(brrT); brrT = setTimeout(brRenderRep, 250); };
   $("brrUnify").onclick = brUnifyDlg;
+  $("brrSpell").onclick = brSpellSuggestDlg;
   $("brFile").onchange = brReadFile;
   $("brImport").onclick = brDoImport;
 }
@@ -5194,6 +5203,7 @@ async function brLoadMeta(force) {
   const seen = new Set(); brDescs = [];
   (d.data || []).forEach(r => { const k = brNorm(r.description); if (k && !seen.has(k)) { seen.add(k); brDescs.push(r); } if (k && !brLearn[k] && r.category !== "غير مصنف") brLearn[k] = { item: r.item, category: r.category }; });
   brMetaAt = Date.now();
+  brSpellIndex(d.data); brRealCache = {}; brAliasLoad(force).catch(() => {});
   $("dlBrDesc").innerHTML = brDescs.slice(0, 1500).map(r => `<option value="${esc(r.description)}">${esc(r.category)}</option>`).join("");
   const items = [...new Set(brDescs.map(r => r.item).filter(Boolean))].sort();
   $("dlBrItem").innerHTML = items.map(i => `<option value="${esc(i)}">`).join("");
@@ -5497,7 +5507,7 @@ function brMatch(r, q) {
   q = String(q || "").trim(); if (!q) return true;
   const n = Number(q.replace(/,/g, ""));
   if (q && !isNaN(n) && /^[\d.,]+$/.test(q) && Math.abs(Number(r.amount) - n) < 0.005) return true;
-  return brNorm([r.description, r.item, r.category, r.note, r.invoice_no, r.ref_no, r.created_name].filter(Boolean).join(" ")).includes(brNorm(q));
+  return brNorm([r.description, r.item, r.category, r.note, r.invoice_no, r.ref_no, r.created_name].filter(Boolean).join(" ")).toLowerCase().includes(brNorm(q).toLowerCase());
 }
 const brR2 = v => +Number(v || 0).toFixed(2);
 const brMovesTable = (rows, title) => ({ title, cols: ["التاريخ", "النوع", "البيان", "الصنف", "القسم", "رقم الفاتورة", "التأثير", "المبلغ", "رصيد الشيت", "الحالة", "ملاحظات"],
@@ -5517,7 +5527,7 @@ function brListReport() {
   const run = brRun && !flt.length ? brRun : null;
   const sum = brSumRows(rows); if (run) { sum.unshift(["رصيد أول الفترة", brR2(run.start)]); sum.push([brIsBank() ? "رصيد البنك (نهاية الفترة)" : "رصيد الخزنة (نهاية الفترة)", brR2(run.end)]); }
   return { title: `${brBookName()} — الحركات`, sub: `${f} ← ${t}${flt.length ? " • " + flt.join(" • ") : ""}`, summary: "",
-    tables: [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: sum, styles: sum.map(() => "") }, brMovesTable(rows, "الحركات")],
+    tables: [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: sum, styles: sum.map(() => "") }, brMovesTable(rows.slice().reverse(), "الحركات (الأحدث أولاً)")],
     generated_at: new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) };
 }
 // تقرير صفحة «التحليل والتصنيف» بالقسم/الصنف/البحث الحالي
@@ -5539,8 +5549,8 @@ function brRepReport() {
       rows: Object.entries(its).sort((a, b) => b[1].a - a[1].a).map(([n, x]) => [n, x.cat, x.n, brR2(x.a), brR2(x.a / x.n), totE ? Math.round(1000 * x.a / totE) / 10 + "%" : "—"]) }];
   if (bank) tables.push({ title: "مصادر الوارد", cols: ["المصدر", "الحركات", "المبلغ", "النسبة"], num: [false, true, true, false], rows: grp(rows.filter(r => r.kind === "income" || r.kind === "deposit"), "category") });
   tables.push({ title: "الأيام", cols: bank ? ["اليوم", "الوارد", "المنصرف", "إيداع نقدي", "الصافي", "رصيد البنك"] : ["اليوم", "المبيعات النقدية", "المصروفات", "الإيداع", "الصافي", "رصيد الخزينة"],
-    num: [false, true, true, true, true, true], rows: Object.keys(days).sort().map(d => { const x = days[d], rb = run && run.days[d]; return [d, brR2(x.inc), brR2(x.exp), brR2(x.dep), brR2(x.net), rb ? brR2(rb.bal) : ""]; }) });
-  tables.push(brMovesTable(rows, Q ? `الحركات المطابقة لـ «${Q}»` : "الحركات"));
+    num: [false, true, true, true, true, true], rows: Object.keys(days).sort().reverse().map(d => { const x = days[d], rb = run && run.days[d]; return [d, brR2(x.inc), brR2(x.exp), brR2(x.dep), brR2(x.net), rb ? brR2(rb.bal) : ""]; }) });
+  tables.push(brMovesTable(rows.slice().reverse(), Q ? `الحركات المطابقة لـ «${Q}» (الأحدث أولاً)` : "الحركات (الأحدث أولاً)"));
   tables.forEach(t => t.styles = t.styles || t.rows.map(() => ""));
   return { title: `${brBookName()} — التحليل والتصنيف`, sub: `${brrPeriod === "all" ? "كل الفترات" : f + " ← " + t}${[c, iv, Q && "بحث: " + Q].filter(Boolean).map(x => " • " + x).join("")}`, summary: "", tables,
     generated_at: new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) };
@@ -5703,7 +5713,16 @@ async function brUnifyDlg() {
         if (error) throw error; n += (data || []).length;
         if (item || cat) await brLearnSave([{ description: nd, item: item || nd, category: cat }]).catch(() => {});
       }
-      toast(`✔ تم توحيد ${n} حركة`, 5000); $("dlg").close(); brMetaAt = 0; brRefresh();
+      // حفظ في قاموس التصحيح: نفس الخطأ يُصحَّح تلقائياً عند التسجيل لاحقاً
+      let saved = 0;
+      try {
+        const pairs = [];
+        sel.forEach(x => { if (x.same) return;
+          if (!wordMode) { pairs.push([x.d, q]); return; }
+          x.d.split(/\s+/).forEach(w => { const s2 = brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")); if (s2 > 0 && s2 <= 2 && brNorm(w) !== qw) pairs.push([w, q]); }); });
+        saved = await brAliasSave(pairs);
+      } catch (e) { /* ملف SQL 20 لم يُشغّل */ }
+      toast(`✔ تم توحيد ${n} حركة${saved ? ` • ${saved} كلمة أُضيفت لقاموس التصحيح` : ""}`, 5000); $("dlg").close(); brMetaAt = 0; brRealCache = {}; brRefresh();
     } catch (e) { toast("⚠ " + brErr(e), 7000); }
     finally { $("unOk").disabled = false; }
   };
@@ -6163,6 +6182,7 @@ function brLineAdd(focus) {
     if (!f("c").dataset.touched) f("c").value = has ? c.category : "";
     if (has && c.kind && c.kind !== "expense" && f("k").value === "expense") { f("k").value = c.kind; setDir(); }
   };
+  brSpellBind(f("d"), () => f("d").oninput());
   ["i", "c"].forEach(n => f(n).oninput = () => f(n).dataset.touched = f(n).value ? "1" : "");
   f("a").oninput = brLinesTot;
   const next = e => { if (e.key === "Enter") { e.preventDefault(); const rows = [...$("brLines").children]; if (rows[rows.length - 1] === tr) brLineAdd(true); else rows[rows.indexOf(tr) + 1].querySelector("[data-f=d]").focus(); } };
@@ -6179,7 +6199,8 @@ function brLinesTot() {
 async function brSaveMulti() {
   const rows = [], files = [], bad = [];
   [...$("brLines").children].forEach((tr, i) => {
-    const g = n => tr.querySelector(`[data-f=${n}]`).value.trim(), d = g("d"), a = Number(g("a") || 0);
+    const g = n => tr.querySelector(`[data-f=${n}]`).value.trim(), a = Number(g("a") || 0);
+    let d = g("d"); if (d && !tr.querySelector("[data-f=d]").dataset.nofix) { const fx = brSpellFix(d); if (fx.changes.length) { d = fx.text; tr.querySelector("[data-f=d]").value = d; } }
     if (!d && !a) return;
     if (!d || !(a > 0)) { bad.push(i + 1); return; }
     const k = g("k"), c = brClassify(d, k === "income", brLearn);
@@ -6418,9 +6439,11 @@ function brfFiltered() {
   const L = brfRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st)
     && (!dir || (dir === "up" ? brDir(r) > 0 : brDir(r) < 0)) && (mn === null || Number(r.amount) >= mn) && (mx === null || Number(r.amount) <= mx)
     && (!alts.length || alts.some(a => a.split(/\s+/).every(w => brMatch(r, w)))));
+  // المجموع التراكمي بالترتيب الزمني دائماً، ثم العرض بالترتيب المختار (الافتراضي: الأحدث أولاً)
+  let run = 0; L.forEach(r => { if (r.status !== "rejected") run += brMove(r); r._run = run; });
   const s = $("brfSort").value;
   if (s === "amount") L.sort((a, b) => Number(b.amount) - Number(a.amount));
-  else if (s === "desc") L.reverse();
+  else if (s !== "asc") L.reverse();
   return L;
 }
 function brfGroupKey(r, g) { return g === "day" ? r.entry_date : g === "month" ? r.entry_date.slice(0, 7) : g === "item" ? r.item || "—" : g === "category" ? r.category || "—" : g === "kind" ? (BR_KIND[r.kind] || [r.kind])[0] : g === "desc" ? r.description : ""; }
@@ -6436,7 +6459,7 @@ function brfRender() {
   $("brfGroupCard").classList.toggle("hidden", !g);
   if (g) {
     const o = {}; L.forEach(r => { const key = brfGroupKey(r, g), x = o[key] || (o[key] = { n: 0, up: 0, dn: 0 }); x.n++; if (r.status === "rejected") return; if (brDir(r) > 0) x.up += Number(r.amount); else x.dn += Number(r.amount); });
-    const E = Object.entries(o).sort((a, b) => g === "day" || g === "month" ? a[0].localeCompare(b[0]) : (b[1].up + b[1].dn) - (a[1].up + a[1].dn)), tot = up + dn;
+    const E = Object.entries(o).sort((a, b) => g === "day" || g === "month" ? b[0].localeCompare(a[0]) : (b[1].up + b[1].dn) - (a[1].up + a[1].dn)), tot = up + dn;
     $("brfGroupTitle").textContent = "📊 حسب " + BRF_G[g];
     $("brfGroup2").innerHTML = table([BRF_G[g], "الحركات", "الزيادة", "النقص", "الصافي", "النسبة"], E.map(([k, x]) => [`<a href="#" data-gk="${esc(k)}">${esc(k)}</a>`, x.n, fmt(x.up), fmt(x.dn), fmt(x.up - x.dn), tot ? (100 * (x.up + x.dn) / tot).toFixed(1) + "%" : "—"]), [1, 2, 3, 4]);
     $("brfGroup2").querySelectorAll("[data-gk]").forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.gk;
@@ -6446,16 +6469,15 @@ function brfRender() {
       $("brfGroup").value = ""; brfRender(); });
   }
   // التفصيل: كل حركة منفصلة + الرصيد التراكمي للنتائج
-  let run = 0;
   const shown = L.slice(0, 3000), canEd = r => brBoss() || brCanCls() || (bp("edit") && r.status === "pending" && r.created_by === (myEmail || "").toLowerCase());
   $("brfTag").textContent = `${L.length} حركة${L.length > shown.length ? ` (يُعرض ${shown.length})` : ""} • الصافي ${fmt(up - dn)}`;
   $("brfList").innerHTML = !L.length ? '<div class="empty">لا توجد حركات مطابقة — جرّب كلمة أخرى أو فترة أطول («الكل»)</div>' :
     `<table class="brf-tbl"><tr><th>#</th><th>التاريخ</th><th>البيان</th><th>الصنف</th><th>القسم</th><th>النوع</th><th class="hm">رقم الفاتورة</th><th class="n">المبلغ</th><th class="n hm">المجموع التراكمي</th><th>الحالة</th></tr>` +
-    shown.map((r, i) => { if (r.status !== "rejected") run += brMove(r); const [kt, kc] = BR_KIND[r.kind] || [r.kind, ""], [stt, stc] = BR_ST[r.status] || [r.status, ""];
+    shown.map((r, i) => { const [kt, kc] = BR_KIND[r.kind] || [r.kind, ""], [stt, stc] = BR_ST[r.status] || [r.status, ""];
       return `<tr data-fr="${r.id}" class="${canEd(r) ? "click" : ""}"${r.status === "rejected" ? ' style="opacity:.55"' : ""}><td class="n note">${i + 1}</td><td style="white-space:nowrap">${r.entry_date}${r.entry_time ? `<br><small class="note">${esc(String(r.entry_time).slice(0, 5))}</small>` : ""}</td>
         <td class="wrap"><b>${brfMark(r.description)}</b>${r.doc_ref && brfDocs[r.doc_ref] ? ` <button class="btn sm ghost doc-chip" data-fd="${r.id}">📎</button>` : ""}${r.note ? `<br><small class="note">${brfMark(r.note)}</small>` : ""}${r.created_name ? `<br><small class="note">✍ ${esc(r.created_name)}</small>` : ""}</td>
         <td>${brfMark(r.item)}</td><td>${esc(r.category)}</td><td><span class="tag ${kc}">${kt}</span></td><td class="hm">${esc(r.invoice_no || r.ref_no || "")}</td>
-        <td class="n" style="font-weight:700;color:${brDir(r) > 0 ? "var(--green)" : "var(--red)"}">${brDir(r) > 0 ? "+" : "−"}${fmt(r.amount)}</td><td class="n hm">${fmt(run)}</td><td><span class="tag ${stc}">${stt}</span></td></tr>`; }).join("") +
+        <td class="n" style="font-weight:700;color:${brDir(r) > 0 ? "var(--green)" : "var(--red)"}">${brDir(r) > 0 ? "+" : "−"}${fmt(r.amount)}</td><td class="n hm">${fmt(r._run)}</td><td><span class="tag ${stc}">${stt}</span></td></tr>`; }).join("") +
     `<tr class="brf-tot"><td></td><td colspan="6"><b>الإجمالي (${L.length} حركة)</b></td><td class="n"><b>${fmt(up - dn)}</b></td><td class="hm"></td><td></td></tr></table>`;
   $("brfList").querySelectorAll("tr.click[data-fr]").forEach(tr => tr.ondblclick = e => { if (e.target.closest("button")) return; brEditDlg(brfRows.find(r => r.id === Number(tr.dataset.fr))); });
   $("brfList").querySelectorAll("[data-fd]").forEach(b => b.onclick = () => brAttachFor(brfRows.find(x => x.id === Number(b.dataset.fd))));
@@ -6474,14 +6496,163 @@ function brfReport() {
   const tables = [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: [["عدد الحركات", L.length], ["إجمالي الزيادة", brR2(up)], ["إجمالي النقص", brR2(dn)], ["الصافي", brR2(up - dn)]] }];
   if (g) { const o = {}; L.forEach(r => { const k = brfGroupKey(r, g), x = o[k] || (o[k] = [0, 0, 0]); x[0]++; if (r.status === "rejected") return; if (brDir(r) > 0) x[1] += Number(r.amount); else x[2] += Number(r.amount); });
     tables.push({ title: "حسب " + BRF_G[g], cols: [BRF_G[g], "الحركات", "الزيادة", "النقص", "الصافي"], num: [false, true, true, true, true], rows: Object.entries(o).map(([k, x]) => [k, x[0], brR2(x[1]), brR2(x[2]), brR2(x[1] - x[2])]) }); }
-  let run = 0;
   const mt = brMovesTable(L, "الحركات بالتفصيل");
-  mt.cols.push("المجموع التراكمي"); mt.num.push(true); mt.rows.forEach((row, i) => { if (L[i].status !== "rejected") run += brMove(L[i]); row.push(brR2(run)); });
+  mt.cols.push("المجموع التراكمي"); mt.num.push(true); mt.rows.forEach((row, i) => row.push(brR2(L[i]._run)));
   mt.rows.push(["", "", `الإجمالي (${L.length} حركة)`, "", "", "", "", brR2(up - dn), "", "", "", ""]); mt.styles = mt.rows.map((x, i) => i === mt.rows.length - 1 ? "T" : "");
   tables.push(mt);
   tables.forEach(t => t.styles = t.styles || t.rows.map(() => ""));
   return { title: `${brBookName()} — بحث وتقرير`, sub: `${brfPeriod === "all" ? "كل الفترات" : f + " ← " + t}${flt.length ? " • " + flt.join(" • ") : ""}`, summary: "", tables,
     generated_at: new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) };
+}
+
+// ----------------------------------------------------------------- ✎ التصحيح الإملائي التلقائي للدفتر
+//  1) قاموس التصحيح (branch_aliases): كلمة خاطئة ← صحيحة — يُبنى من «توحيد الكتابة» أو يدوياً
+//  2) تصحيح ذكي: كلمة غير معروفة قريبة جداً (حرف أو حرفين) من كلمة مستخدمة كثيراً في الدفتر ← تُستبدل بها
+let brAliases = {}, brWordFreq = {}, brAliasBook = null;
+const brWKey = w => brNorm(w).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").replace(/^و(?=ال)/, "");
+function brSpellIndex(rows) {
+  brWordFreq = {};
+  (rows || []).forEach(r => String(r.description || "").split(/\s+/).forEach(w => { const k = brWKey(w); if (k.length >= 2 && !/^\d+$/.test(k)) brWordFreq[k] = (brWordFreq[k] || 0) + 1; }));
+}
+async function brAliasLoad(force) {
+  if (!force && brAliasBook === brBook) return;
+  try { const { data, error } = await sb.from("branch_aliases").select("wrong,correct").eq("book", brBook); if (error) throw error;
+    brAliases = {}; (data || []).forEach(a => brAliases[a.wrong] = a.correct); brAliasBook = brBook; }
+  catch (e) { brAliases = {}; brAliasBook = brBook; } // ملف SQL 20 لم يُشغّل بعد — التصحيح الذكي يعمل بدون القاموس
+}
+// قواعد صارمة حتى لا تُستبدل كلمة صحيحة: فرق حرف واحد (حرفان للكلمات الطويلة 8+)، نفس الحرف الأول، والكلمة بعد «و» العطف معروفة = صحيحة
+const brSpellLim = k => k.length >= 8 ? 2 : 1;
+const brFirst = w => w.replace(/^ال/, "").charAt(0);
+const brKnown = (k, freq, min) => (freq[k] || 0) >= min || (/^و/.test(k) && k.length >= 4 && (freq[k.slice(1)] || 0) >= 3);
+function brBestWord(k) {
+  if (k.length < 3 || brKnown(k, brWordFreq, 2)) return null;
+  const lim = brSpellLim(k); let bd = 99, c = [];
+  for (const [w, n] of Object.entries(brWordFreq)) {
+    // التصحيح التلقائي فقط لحرف ناقص أو زائد (مثل توصل/توصيل) — استبدال حرف بحرف قد يكون كلمة صحيحة أخرى (خيار/خضار)
+    if (n < 5 || w.length < 3 || w.length === k.length || Math.abs(w.length - k.length) > lim || brFirst(w) !== brFirst(k)) continue;
+    const d = brLev(w, k); if (!d || d > lim || d !== Math.abs(w.length - k.length)) continue;
+    if (d < bd) { bd = d; c = [[w, n]]; } else if (d === bd) c.push([w, n]);
+  }
+  if (!c.length) return null;
+  c.sort((a, b) => b[1] - a[1]);
+  return c.length === 1 || c[0][1] >= c[1][1] * 3 ? c[0][0] : null; // لا تصحيح عند الشك بين كلمتين
+}
+// يرجّع النص بعد التصحيح + قائمة التغييرات
+function brSpellFix(text) {
+  const t = String(text || "").trim(), ch = [];
+  if (!t) return { text: t, changes: ch };
+  const whole = brAliases[brNorm(t).toLowerCase()];
+  if (whole && whole !== t) return { text: whole, changes: [[t, whole]] };
+  const out = t.split(/(\s+)/).map(w => {
+    if (!w.trim()) return w;
+    const pre = /^و(?=ال)/.test(w) ? "و" : "", core = pre ? w.slice(1) : w, k = brWKey(core);
+    if (brAliases[k] && brAliases[k] !== core) { ch.push([core, brAliases[k]]); return pre + brAliases[k]; }
+    if (/\d/.test(core)) return w;
+    const b = brBestWord(k);
+    if (b) { const real = brRealWord(b) || b; if (real !== core) { ch.push([core, real]); return pre + real; } }
+    return w;
+  }).join("");
+  return { text: out, changes: ch };
+}
+// الشكل الأكثر استخداماً للكلمة كما كُتبت فعلاً (بالهمزة/التاء المربوطة الصحيحة)
+let brRealCache = {};
+function brRealWord(k) {
+  if (brRealCache[k]) return brRealCache[k];
+  const f = {}; brDescs.forEach(r => String(r.description || "").split(/\s+/).forEach(w => { if (brWKey(w) === k) f[w] = (f[w] || 0) + 1; }));
+  const best = Object.entries(f).sort((a, b) => b[1] - a[1])[0];
+  return (brRealCache[k] = best ? best[0].replace(/^و(?=ال)/, "") : null);
+}
+async function brAliasSave(pairs) { // [[wrong, correct]]
+  const rows = pairs.map(([w, c]) => ({ book: brBook, wrong: brNorm(w).toLowerCase(), correct: c })).filter(r => r.wrong && r.correct && r.wrong !== brNorm(r.correct).toLowerCase());
+  if (!rows.length) return 0;
+  const { error } = await sb.from("branch_aliases").upsert(rows, { onConflict: "book,wrong" });
+  if (error) throw error;
+  rows.forEach(r => brAliases[r.wrong] = r.correct);
+  return rows.length;
+}
+// تصحيح فوري أثناء الكتابة (عند الخروج من خانة البيان)
+function brSpellBind(input, after) {
+  input.addEventListener("change", () => {
+    const r = brSpellFix(input.value);
+    if (!r.changes.length) return;
+    input.dataset.orig = input.value; input.value = r.text; input.classList.add("br-fixed");
+    input.title = "✎ تصحيح تلقائي: " + r.changes.map(([a, b]) => `${a} ← ${b}`).join("، ") + "\n(Ctrl+Z أو اكتبها مرة أخرى للتراجع)";
+    toast("✎ صُحّح: " + r.changes.map(([a, b]) => `«${a}» ← «${b}»`).join("، "), 3500);
+    if (after) after();
+  });
+  input.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && input.dataset.orig) { e.preventDefault(); input.value = input.dataset.orig; delete input.dataset.orig; input.classList.remove("br-fixed"); input.title = ""; input.dataset.nofix = "1"; } });
+  input.addEventListener("input", () => { input.classList.remove("br-fixed"); });
+}
+// ---------- اقتراحات التصحيح دفعة واحدة + القاموس
+async function brSpellSuggestDlg() {
+  if (!brCanCls()) { toast("تحتاج صلاحية التصنيف أو الاعتماد"); return; }
+  openDlg("✎ التصحيح الإملائي دفعة واحدة", `<p class="note" style="margin-top:0">كلمات قليلة الاستخدام قريبة جداً من كلمة مستخدمة كثيراً في ${brIsBank() ? "دفتر البنك" : "دفتر المطعم"} — راجع وأزل علامة ما لا يخصك ثم اضغط «تصحيح».
+    كل تصحيح يُحفظ في القاموس فيُصحَّح تلقائياً عند التسجيل من الموقع ومن شاشة الكاشير.</p>
+    <div class="toolbar"><span class="note" id="spInfo"></span><span style="flex:1"></span><label class="note"><input type="checkbox" id="spAll" checked> تحديد الكل</label></div>
+    <div class="un-list" id="spList"><div class="wait"><span class="spin"></span>يحلل الكتابات…</div></div>
+    <div class="actions"><button class="btn green" id="spOk">✎ تصحيح المحدد في كل الحركات</button></div>
+    <h3 style="margin:16px 0 6px">📖 قاموس التصحيح <small class="note">(خطأ ← صحيح)</small></h3>
+    <div class="toolbar"><input class="fld" id="spW" placeholder="الكلمة الخاطئة" style="max-width:170px"> ← <input class="fld" id="spC" placeholder="الصحيحة" style="max-width:170px"><button class="btn sm" id="spAdd">➕ إضافة</button></div>
+    <div class="un-list" id="spDict" style="max-height:220px"></div>`);
+  let counts = {};
+  try { (await all(() => sb.from("branch_ledger").select("description").eq("book", brBook))).forEach(r => counts[r.description] = (counts[r.description] || 0) + 1); }
+  catch (e) { $("spList").innerHTML = `<div class="empty">⚠ ${esc(brErr(e))}</div>`; return; }
+  await brAliasLoad(true);
+  // تكرار كل كلمة في كل الحركات
+  const freq = {}, real = {};
+  Object.entries(counts).forEach(([d, n]) => d.split(/\s+/).forEach(w => { const k = brWKey(w); if (k.length < 2 || /\d/.test(k)) return; freq[k] = (freq[k] || 0) + n; const c = w.replace(/^و(?=ال)/, ""); (real[k] = real[k] || {})[c] = (real[k][c] || 0) + n; }));
+  const realOf = k => Object.entries(real[k] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || k;
+  const words = Object.entries(freq), sugg = [];
+  for (const [k, n] of words) {
+    if (k.length < 3 || n > 12 || brKnown(k, freq, 13)) continue;
+    const lim = brSpellLim(k); let best = null, bn = 0, bd = 99;
+    for (const [w, m] of words) {
+      if (m < Math.max(5, n * 4) || w.length < 3 || Math.abs(w.length - k.length) > lim || brFirst(w) !== brFirst(k)) continue;
+      const d = brLev(w, k); if (d && d <= lim && (d < bd || (d === bd && m > bn))) { best = w; bn = m; bd = d; }
+    }
+    if (best) sugg.push({ wrong: realOf(k), wk: k, right: realOf(best), n, m: bn, d: bd, sub: best.length === k.length });
+  }
+  sugg.sort((a, b) => a.sub - b.sub || b.n - a.n);
+  $("spInfo").textContent = sugg.length ? `${sugg.length} كلمة • ${sugg.reduce((s, x) => s + x.n, 0)} مرة` : "";
+  $("spList").innerHTML = sugg.length ? sugg.map((x, i) => `<label><input type="checkbox" data-sp="${i}" ${x.sub ? "" : "checked"}> <b style="color:var(--red)">${esc(x.wrong)}</b> ← <b style="color:var(--green)">${esc(x.right)}</b>${x.sub ? ' <span class="tag amber">تأكد — قد تكون كلمة صحيحة</span>' : ""}
+    <small class="note">${x.n} مرة مقابل ${x.m} • فرق ${x.d} حرف</small></label>`).join("") : '<div class="empty">✔ لا توجد أخطاء إملائية واضحة</div>';
+  $("spAll").checked = false; $("spAll").onchange = () => document.querySelectorAll("[data-sp]").forEach(c => c.checked = $("spAll").checked);
+  const drawDict = () => {
+    const E = Object.entries(brAliases).sort((a, b) => a[1].localeCompare(b[1], "ar"));
+    $("spDict").innerHTML = E.length ? E.map(([w, c]) => `<label style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b>${esc(w)}</b> ← ${esc(c)}</span><button class="btn sm gray" data-spd="${esc(w)}">✖</button></label>`).join("") : '<div class="note">القاموس فارغ — يُملأ تلقائياً عند التصحيح</div>';
+    $("spDict").querySelectorAll("[data-spd]").forEach(b => b.onclick = async e => { e.preventDefault();
+      const { error } = await sb.from("branch_aliases").delete().eq("book", brBook).eq("wrong", b.dataset.spd);
+      if (error) { toast("⚠ " + brErr(error)); return; } delete brAliases[b.dataset.spd]; drawDict(); });
+  };
+  drawDict();
+  $("spAdd").onclick = async () => { const w = $("spW").value.trim(), c = $("spC").value.trim(); if (!w || !c) return;
+    try { await brAliasSave([[w, c]]); $("spW").value = $("spC").value = ""; drawDict(); toast("✔ أُضيف للقاموس"); } catch (e) { toast("⚠ " + brErr(e) + " — شغّل ملف SQL رقم 20", 7000); } };
+  $("spOk").onclick = async () => {
+    const sel = [...document.querySelectorAll("[data-sp]:checked")].map(c => sugg[Number(c.dataset.sp)]);
+    if (!sel.length) { toast("اختر الكلمات"); return; }
+    $("spOk").disabled = true; let n = 0;
+    try {
+      const fix = {}; sel.forEach(x => fix[x.wk] = x.right);
+      for (const d of Object.keys(counts)) {
+        let changed = false;
+        const nd = d.split(/(\s+)/).map(w => { if (!w.trim()) return w; const pre = /^و(?=ال)/.test(w) ? "و" : "", k = brWKey(w); if (fix[k]) { changed = true; return pre + fix[k]; } return w; }).join("");
+        if (!changed || nd === d) continue;
+        $("spOk").textContent = `⏳ ${n} حركة…`;
+        const { data, error } = await sb.from("branch_ledger").update({ description: nd }).eq("book", brBook).eq("description", d).select("id");
+        if (error) throw error; n += (data || []).length;
+      }
+      let saved = 0; try { saved = await brAliasSave(sel.map(x => [x.wrong, x.right])); } catch (e) { /* القاموس غير متاح */ }
+      toast(`✔ صُحّح ${n} حركة${saved ? ` وأُضيفت ${saved} كلمة للقاموس` : " (شغّل ملف SQL 20 لحفظ القاموس)"}`, 6000);
+      $("dlg").close(); brMetaAt = 0; brRealCache = {}; brRefresh();
+    } catch (e) { toast("⚠ " + brErr(e), 7000); }
+    finally { $("spOk").disabled = false; $("spOk").textContent = "✎ تصحيح المحدد في كل الحركات"; }
+  };
+}
+// مسح البحث والفلاتر عند الانتقال بين الأقسام (بداية بحث جديد)
+function brClearSearch() {
+  ["brQ", "brrSearch", "brfQ", "brfMin", "brfMax"].forEach(id => { if ($(id)) $(id).value = ""; });
+  ["brFKind", "brFCat", "brFItem", "brFStatus", "brrCat", "brrItem", "brfKind", "brfCat", "brfItem", "brfStatus", "brfDir", "brfGroup"].forEach(id => { if ($(id)) $(id).value = ""; });
+  if ($("brfSort")) $("brfSort").value = "desc";
 }
 
 // ---------------------------------------------------------------- 📣 إرسال العروض للعملاء عبر واتساب (من الموقع — بنفس آلية البرنامج)
@@ -6603,6 +6774,8 @@ function waNext() { const q = waQueue(); for (let i = 0; i < q.length; i++) if (
 function waStatus() {
   const q = waQueue(), nx = waNext(), done = q.filter(c => waDone.has(c.phone)).length;
   $("waCount").textContent = `${waList.length} عميل`;
+  const inList = waList.filter(c => waSel.has(c.phone)).length;
+  $("waSelCount").textContent = `✅ المحدد: ${inList.toLocaleString("en")} من ${waList.length.toLocaleString("en")}` + (q.length - done > 0 && done ? ` • متبقٍ ${q.length - done}` : "");
   $("waStat").innerHTML = `التالي: <b>${nx ? esc(nx.name || nx.phone) : "— انتهت القائمة ✔"}</b> • المحددون: <b>${q.length}</b> • تم: <b>${done}</b>`;
   const c = nx || q[0] || waList[0];
   $("waPrev").textContent = c ? waFill($("waMsg").value, c) : "اختر عملاء لمعاينة الرسالة";
@@ -6638,6 +6811,8 @@ function waBind() {
   $("waSearch").oninput = () => waReload(false);
   $("waSelAll").onclick = () => { waList.forEach(c => waSel.add(c.phone)); waRender(); };
   $("waSelNone").onclick = () => { waSel.clear(); waRender(); };
+  $("waFirst").onclick = () => { const n = Math.max(1, Number($("waFirstN").value || 0)); waSel.clear(); let k = 0;
+    for (const c of waList) { if (k >= n) break; if (waDone.has(c.phone) || waSkip.has(c.phone)) continue; waSel.add(c.phone); k++; } waRender(); toast(`☑ حُدد ${k} عميل`); };
   $("waTpl").onchange = () => { const v = $("waTpl").value; if (v === "") return; const m = v.startsWith("m") ? waLS("mine", [])[Number(v.slice(1))] : WA_TEMPLATES[Number(v)]; if (m) { $("waMsg").value = m[1]; waSave("msg", m[1]); waStatus(); } };
   $("waMsg").oninput = () => { waSave("msg", $("waMsg").value); waStatus(); };
   $("waCoupon").onchange = $("waOffer").onchange = waStatus;
