@@ -106,7 +106,8 @@
   table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   th { text-align: right; color: var(--muted); font-weight: 700; padding: 6px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
   td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
-  td.n { direction: ltr; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th.n { text-align: right; }
+  td.n { direction: ltr; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .scroll { max-height: 360px; overflow: auto; }
   .tag:empty { display: none; }
   .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .78rem; font-weight: 700; background: var(--bg); }
@@ -175,6 +176,15 @@
   .pm-grp > summary::-webkit-details-marker { display: none; }
   .pm-grp > summary .cnt { margin-inline-start: auto; font-size: .82rem; font-weight: 700; color: var(--muted); }
   #olList tr.ol-wait td { background: rgba(255, 196, 87, .16); }
+  .unpaid-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(255, 196, 87, .2); border: 1px solid rgba(214, 150, 40, .45); border-radius: 14px; padding: 10px 14px; margin: 0 0 12px; font-weight: 600; }
+  .pname { display: flex; gap: 10px; align-items: center; }
+  .pthumb { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; flex: none; cursor: zoom-in; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .pthumb.none { display: grid; place-items: center; background: rgba(120, 160, 190, .12); font-size: 1.3rem; cursor: default; box-shadow: none; }
+  .br-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 4px 0 10px; font-size: .86rem; }
+  .br-legend .lg-h { font-weight: 800; color: var(--muted); }
+  .br-legend .lg { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--card); }
+  .br-legend .lg em { font-style: normal; font-weight: 800; margin-inline-start: 4px; }
+  .br-legend .lg.red em { color: var(--red); } .br-legend .lg.green em { color: var(--green); } .br-legend .lg.blue em { color: #2f6db0; } .br-legend .lg.amber em { color: #b7791f; }
   .br-form { grid-template-columns: repeat(4, 1fr); } .br-form .wide { grid-column: span 2; }
   @media (max-width: 900px) { .br-form { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 640px) { .br-form { grid-template-columns: 1fr; } .br-form .wide { grid-column: auto; } }
@@ -486,6 +496,7 @@
   </div>
 
   <main>
+    <div id="unpaidBar" class="hidden"></div>
     <div class="kpis" id="kpis"></div>
 
     <div class="grid">
@@ -776,6 +787,7 @@
         <label class="br-l">النوع الافتراضي <select class="fld" id="brKind"><option value="expense">💸 مصروف</option><option value="income">💵 مبيعات نقدية</option><option value="deposit">🏦 إيداع بنكي</option><option value="adjust">⚖ فرق خزينة</option></select></label>
         <span class="note">كل سطر = حركة مستقلة برقم فاتورتها وصورتها (📎) وملاحظتها</span>
       </div>
+      <div class="br-legend" id="brLegend"></div>
       <div class="scroll"><table class="lines br-lines"><tr><th>البيان (اختر من السابق أو اكتب جديد)</th><th>المبلغ</th><th>الصنف</th><th>القسم</th><th>رقم الفاتورة</th><th>النوع</th><th>التأثير</th><th title="صورة الفاتورة">📎</th><th>ملاحظات</th><th></th></tr><tbody id="brLines"></tbody></table></div>
       <datalist id="dlBrDesc"></datalist><datalist id="dlBrItem"></datalist><datalist id="dlBrCat"></datalist>
       <div class="toolbar" style="margin-top:8px">
@@ -1461,6 +1473,7 @@ async function load() {
       all(() => sb.from("orders").select("payment_type,total").gte("business_date", f).lte("business_date", t)).catch(() => [])
     ]);
     renderSync(sync.data && sync.data[0]);
+    loadUnpaid();
     renderKpis(days, rets, exps);
     renderDays(days);
     renderHours(hours);
@@ -1490,7 +1503,16 @@ function renderSync(s) {
   const mins = Math.round((Date.now() - new Date(s.last_sync).getTime()) / 60000);
   el.textContent = mins <= 2 ? "● متصل الآن" : "آخر تحديث من المطعم قبل " + (mins < 60 ? mins + " دقيقة" : Math.round(mins / 60) + " ساعة");
   el.classList.toggle("warn", mins > 10);
+  // رقم إصدار البرنامج المثبت في المطعم ومقارنته بأحدث إصدار
+  const v = String(s.app_version || ""), cmp = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+  if (v) {
+    const latest = cmp(v, LATEST_POS) >= 0;
+    el.textContent += ` • برنامج ${v} ${latest ? "✅" : "⚠"}`;
+    el.title = latest ? `البرنامج المثبت في المطعم (${v}) هو أحدث إصدار` : `البرنامج المثبت في المطعم ${v} — أحدث إصدار ${LATEST_POS}: ثبّت التحديث`;
+    if (!latest) el.classList.add("warn");
+  }
 }
+const LATEST_POS = "6.2";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -1565,9 +1587,22 @@ function renderPay(days, types, pays) {
 }
 
 // طلبات طريقة دفع محددة خلال الفترة المختارة — للمراجعة أو تغيير طريقة الدفع
+// الطلبات غير المدفوعة (آخر 30 يوم، مهما كانت الفترة المختارة) — تنبيه أعلى اللوحة للمراجعة
+async function loadUnpaid() {
+  const bar = $("unpaidBar"); if (!bar) return;
+  try {
+    const from = iso(new Date(Date.now() - 30 * 86400e3));
+    const rows = await all(() => sb.from("orders").select("order_id,total").eq("payment_type", "غير مدفوع").gte("business_date", from));
+    const tot = rows.reduce((s, o) => s + Number(o.total || 0), 0);
+    bar.className = rows.length ? "unpaid-bar" : "hidden";
+    bar.innerHTML = rows.length ? `<span>⏳ <b>${rows.length}</b> طلب غير مدفوع بقيمة <b>${fmt(tot)} ر.س</b> (آخر 30 يوم)</span><button class="btn sm" id="unpaidGo">🔍 مراجعة وتحصيل</button>` : "";
+    if (rows.length) $("unpaidGo").onclick = () => payOrders("__unpaid");
+  } catch (e) { bar.className = "hidden"; }
+}
 async function payOrders(pay) {
-  const [f, t] = range();
-  const label = pay === "*" ? "كل الطلبات" : pay === "__other" ? "طرق الدفع الأخرى" : pay;
+  let [f, t] = range();
+  if (pay === "__unpaid") { f = iso(new Date(Date.now() - 30 * 86400e3)); t = iso(businessToday()); }
+  const label = pay === "*" ? "كل الطلبات" : pay === "__other" ? "طرق الدفع الأخرى" : pay === "__unpaid" ? "⏳ الطلبات غير المدفوعة" : pay;
   openDlg(`🔍 ${label} • ${f === t ? f : f + " ← " + t}`, '<div class="wait"><span class="spin"></span>جاري التحميل…</div>');
   let rows;
   try {
@@ -1575,6 +1610,7 @@ async function payOrders(pay) {
       let q = sb.from("orders").select("order_id,daily_no,business_date,order_date,customer_name,order_type,payment_type,total,cashier,edited_at")
         .gte("business_date", f).lte("business_date", t).order("order_id", { ascending: false });
       if (pay === "__other") q = q.not("payment_type", "in", '("نقدي","شبكة")');
+      else if (pay === "__unpaid") q = q.eq("payment_type", "غير مدفوع");
       else if (pay !== "*") q = q.eq("payment_type", pay);
       return q;
     });
@@ -1785,6 +1821,17 @@ async function loadProducts() {
   const sel = $("pCat"), keep = sel.value;
   renderProducts();
 }
+// صور الأصناف كما تظهر في البرنامج (من منيو الطاولات / الطلب أونلاين)
+let PIMG = null, PIMG_LOADING = false;
+function loadProductImages() {
+  if (PIMG || PIMG_LOADING || typeof waMenuImages !== "function") return;
+  PIMG_LOADING = true;
+  waMenuImages().then(m => { PIMG = m; PIMG_LOADING = false; if (m.size && view === "products") renderProducts(); }).catch(() => { PIMG_LOADING = false; });
+}
+document.addEventListener("click", e => {
+  const im = e.target.closest && e.target.closest("img.pthumb[data-zoom]");
+  if (im) openDlg("🖼 صورة الصنف", `<div style="text-align:center"><img src="${im.dataset.zoom}" style="max-width:100%;max-height:70vh;border-radius:14px"></div>`);
+});
 // ---------- ترتيب المجموعات (حسب رغبة المدير) + تعديل بيانات الصنف
 function catOrderIds() { try { return JSON.parse(localStorage.getItem("gs-catorder") || "[]"); } catch (e) { return []; } }
 function sortedCats() {
@@ -1794,6 +1841,7 @@ function sortedCats() {
 }
 let pCollapsed = new Set();
 function renderProducts() {
+  loadProductImages();
   if (!catalog) return;
   const sel = $("pCat"), keep = sel.value;
   sel.innerHTML = '<option value="">كل المجموعات</option>' + sortedCats().map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("");
@@ -1815,7 +1863,7 @@ function renderProducts() {
     if (closed) continue;
     for (const p of [...items].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))) {
       h += `<tr class="${p.is_active ? "" : "off"}" data-p="${p.product_id}">
-        <td><input class="txt" data-f="name_ar" value="${esc(p.name_ar)}" data-o="${esc(p.name_ar)}">${p.is_weighted ? ' <span class="tag">⚖ بالكيلو</span>' : ""}</td>
+        <td><div class="pname">${PIMG && PIMG.get(p.product_id) ? `<img class="pthumb" loading="lazy" src="${esc(PIMG.get(p.product_id))}" alt="" data-zoom="${esc(PIMG.get(p.product_id))}">` : '<span class="pthumb none">🐟</span>'}<div style="flex:1"><input class="txt" data-f="name_ar" value="${esc(p.name_ar)}" data-o="${esc(p.name_ar)}">${p.is_weighted ? ' <span class="tag">⚖ بالكيلو</span>' : ""}</div></div></td>
         <td class="hm"><input class="txt" data-f="name_en" value="${esc(p.name_en || "")}" data-o="${esc(p.name_en || "")}" dir="ltr"></td>
         <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(p.price)}" data-o="${Number(p.price)}"></td>
         <td class="hm n" style="color:var(--muted)">${Number(p.cost_price) ? fmt(p.cost_price) : "—"}</td>
@@ -5137,6 +5185,11 @@ function brSetBook(b) {
   const bank = b !== "cash";
   const T = (id, txt) => { const el = $(id); if (el) el.innerHTML = txt; };
   T("brAddTitle", bank ? "➕ تسجيل حركات البنك" : "➕ تسجيل حركات");
+  // ملخص تأثير كل نوع على الرصيد (لتقليل أخطاء اختيار «زيادة / نقص»)
+  const L = (k, t, eff, c) => `<span class="lg ${c}"><b>${k}</b> ${t} <em>${eff}</em></span>`;
+  T("brLegend", "<span class=\"lg-h\">📌 تأثير الحركة على " + (bank ? "رصيد البنك" : "رصيد الخزنة") + ":</span>" + (bank
+    ? L("➕ وارد / إيداع", "تحويل أو إيداع دخل الحساب", "➕ زيادة", "green") + L("➖ صادر / سحب", "تحويل أو سحب أو رسوم", "➖ نقص", "red") + L("🏪 إيداع نقدي من الخزنة", "نقدية الخزنة دخلت البنك", "➕ زيادة للبنك", "blue") + L("⚖ تسوية", "فرق بين الكشف والدفتر", "➕ أو ➖ حسب الفرق", "amber")
+    : L("💸 مصروف", "أي مبلغ خرج من الخزنة", "➖ نقص", "red") + L("💵 مبيعات نقدية", "نقدية المبيعات دخلت الخزنة", "➕ زيادة", "green") + L("🏦 إيداع بالبنك", "نقدية خرجت من الخزنة للبنك", "➖ نقص من الخزنة", "blue") + L("⚖ فرق خزينة", "الجرد الفعلي ≠ الدفتر", "زائد ← ➕ • عجز ← ➖", "amber")));
   T("brListTitle", bank ? "🏦 حركات البنك" : "📒 الحركات");
   T("brrH1", bank ? "الوارد والمنصرف حسب اليوم" : "المصروفات والمبيعات النقدية حسب اليوم");
   T("brrH2", bank ? "المنصرف حسب القسم" : "المصروفات حسب القسم");
@@ -5691,12 +5744,13 @@ function brLev(a, b) {
 async function brUnifyDlg() {
   if (!brCanCls()) { toast("تحتاج صلاحية التصنيف أو الاعتماد"); return; }
   openDlg("🔤 توحيد الكتابة", `<div class="form">
-    <div class="full"><label>اكتب الكلمة أو البيان بالشكل الصحيح</label><input class="fld" id="unQ" placeholder="مثال: توصيل" autocomplete="off"></div>
+    <div><label>🔍 ابحث عن الكلمة (كما هي مكتوبة)</label><input class="fld" id="unQ" placeholder="مثال: توصل" autocomplete="off"></div>
+    <div><label>✎ الكتابة الصحيحة (تُكتب مكان المحدد)</label><input class="fld" id="unFix" placeholder="فارغ = نفس كلمة البحث" autocomplete="off" style="border-color:var(--green)"></div>
     <div class="full"><div class="toolbar"><span class="note" id="unInfo">اكتب كلمة لعرض الأشكال المشابهة</span><span style="flex:1"></span><label class="note"><input type="checkbox" id="unAll"> تحديد الكل</label></div><div class="un-list" id="unList"></div></div>
     <div class="full"><label style="font-weight:600"><input type="checkbox" id="unWord" checked> استبدال الكلمة الخاطئة فقط داخل البيان (مثل «توصل عبدالعال» ← «توصيل عبدالعال») — بدون علامة يصبح البيان كله مثل ما كتبته</label></div>
     <div><label>الصنف (اختياري)</label><input class="fld" id="unItem" list="dlBrItem"></div>
     <div><label>القسم (اختياري)</label><input class="fld" id="unCat" list="dlBrCat"></div>
-    <div class="full"><button class="btn green" id="unOk">🔤 توحيد المحدد</button></div></div>
+    <div class="full"><button class="btn green" id="unOk">✎ تصحيح المحدد دفعة واحدة</button></div></div>
     <p class="note">يبحث في كل حركات ${brIsBank() ? "دفتر البنك" : "دفتر المطعم"} عن الكتابات المتشابهة (حرف ناقص أو زائد أو مختلف) — راجع القائمة وأزل علامة ما لا يخصك.</p>`);
   $("unList").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>';
   let counts = {};
@@ -5705,7 +5759,7 @@ async function brUnifyDlg() {
   const squash = x => brNorm(x).replace(/\s+/g, "");
   let cands = [];
   const find = () => {
-    const q = $("unQ").value.trim(), qs = squash(q), qw = brNorm(q);
+    const q = $("unQ").value.trim(), qs = squash(q), qw = brNorm(q), fx = $("unFix").value.trim(), fixDiff = fx && fx !== q;
     if (qs.length < 2) { $("unList").innerHTML = ""; $("unInfo").textContent = "اكتب كلمة لعرض الأشكال المشابهة"; cands = []; return; }
     const lim = qs.length <= 3 ? 1 : qs.length <= 6 ? 2 : 3;
     cands = Object.entries(counts).map(([d, n]) => {
@@ -5715,23 +5769,32 @@ async function brUnifyDlg() {
       return { d, n, sc, same: d === q, word: wd <= lim && !ds.includes(qs) };
     }).filter(x => x.sc <= lim).sort((a, b) => a.sc - b.sc || b.n - a.n).slice(0, 200);
     $("unInfo").textContent = cands.length ? `${cands.length} شكل • ${cands.reduce((s, x) => s + x.n, 0)} حركة` : "لا توجد كتابات مشابهة";
-    $("unList").innerHTML = cands.map((x, i) => `<label><input type="checkbox" data-un="${i}" ${x.same ? "" : "checked"}> <b>${esc(x.d)}</b>${x.same ? ' <span class="tag green">مطابق</span>' : x.sc ? ` <span class="tag amber">مختلف بـ ${x.sc} حرف</span>` : ""}<small class="note">${x.n} حركة</small></label>`).join("");
+    $("unList").innerHTML = cands.map((x, i) => `<label><input type="checkbox" data-un="${i}" ${x.same && !fixDiff ? "" : "checked"}> <b>${esc(x.d)}</b>${x.same ? ' <span class="tag green">مطابق</span>' : x.sc ? ` <span class="tag amber">مختلف بـ ${x.sc} حرف</span>` : ""}<small class="note">${x.n} حركة</small></label>`).join("");
   };
   $("unQ").oninput = find;
+  $("unFix").oninput = () => { const keep = new Set([...document.querySelectorAll("[data-un]")].filter(c => !c.checked).map(c => c.dataset.un)); find(); document.querySelectorAll("[data-un]").forEach(c => { if (keep.has(c.dataset.un) && !(cands[Number(c.dataset.un)] || {}).same) c.checked = false; }); };
   $("unAll").onchange = () => document.querySelectorAll("[data-un]").forEach(c => c.checked = $("unAll").checked);
   $("unOk").onclick = async () => {
-    const q = $("unQ").value.trim(), sel = [...document.querySelectorAll("[data-un]:checked")].map(c => cands[Number(c.dataset.un)]).filter(x => !x.same || $("unItem").value || $("unCat").value);
-    if (!q || !sel.length) { toast("اختر الكتابات المطلوب توحيدها"); return; }
-    const wordMode = $("unWord").checked, qw = brNorm(q), item = $("unItem").value.trim(), cat = $("unCat").value.trim();
+    const q0 = $("unQ").value.trim(), q = $("unFix").value.trim() || q0;
+    const sel = [...document.querySelectorAll("[data-un]:checked")].map(c => cands[Number(c.dataset.un)]).filter(x => !x.same || q !== q0 || $("unItem").value || $("unCat").value);
+    if (!q0 || !sel.length) { toast("اختر الكتابات المطلوب تصحيحها"); return; }
+    if (!confirm(`تصحيح ${sel.length} شكل (${sel.reduce((a, x) => a + x.n, 0)} حركة) إلى «${q}»؟`)) return;
+    const wordMode = $("unWord").checked, qw = brNorm(q0), item = $("unItem").value.trim(), cat = $("unCat").value.trim();
     $("unOk").disabled = true; let n = 0;
     try {
       for (const x of sel) {
         let nd = q;
         if (wordMode) {
-          // استبدال الكلمة المشابهة فقط داخل البيان
-          const ws = x.d.split(/\s+/); let bi = -1, bs = 99;
-          ws.forEach((w, i) => { const s2 = brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")); if (s2 < bs) { bs = s2; bi = i; } });
-          nd = squash(x.d).includes(squash(q)) || bi < 0 ? x.d : ws.map((w, i) => i === bi ? q : w).join(" ");
+          // استبدال الكلمة المطابقة للبحث (أو الأقرب لها) فقط داخل البيان بالكتابة الصحيحة
+          if (q0.includes(" ")) nd = x.d.includes(q0) ? x.d.split(q0).join(q) : (squash(x.d) === squash(q0) ? q : x.d);
+          else {
+            const ws = x.d.split(/\s+/), ds = ws.map(w => brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")));
+            const best = Math.min(...ds);
+            const re = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            // كلمة ملتصقة بغيرها (مثل «ماءالوادي») ← تُفصل وتُصحح
+            if (best > 2 && x.d.includes(q0)) nd = x.d.replace(new RegExp(re(q0) + "(?=\\S)", "g"), q + " ").replace(new RegExp(re(q0), "g"), q).replace(/\s+/g, " ").trim();
+            else nd = best > 3 ? x.d : ws.map((w, i) => ds[i] === best ? q : w).join(" ");
+          }
         }
         const upd = {}; if (nd !== x.d) upd.description = nd; if (item) upd.item = item; if (cat) upd.category = cat;
         if (!Object.keys(upd).length) continue;
@@ -5743,9 +5806,9 @@ async function brUnifyDlg() {
       let saved = 0;
       try {
         const pairs = [];
-        sel.forEach(x => { if (x.same) return;
+        sel.forEach(x => { if (x.same && q === q0) return;
           if (!wordMode) { pairs.push([x.d, q]); return; }
-          x.d.split(/\s+/).forEach(w => { const s2 = brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")); if (s2 > 0 && s2 <= 2 && brNorm(w) !== qw) pairs.push([w, q]); }); });
+          x.d.split(/\s+/).forEach(w => { const s2 = brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")); if (s2 <= 2 && brNorm(w) !== brNorm(q)) pairs.push([w, q]); }); });
         saved = await brAliasSave(pairs);
       } catch (e) { /* ملف SQL 20 لم يُشغّل */ }
       toast(`✔ تم توحيد ${n} حركة${saved ? ` • ${saved} كلمة أُضيفت لقاموس التصحيح` : ""}`, 5000); $("dlg").close(); brMetaAt = 0; brRealCache = {}; brRefresh();
