@@ -185,6 +185,9 @@
   .br-legend .lg { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--card); }
   .br-legend .lg em { font-style: normal; font-weight: 800; margin-inline-start: 4px; }
   .br-legend .lg.red em { color: var(--red); } .br-legend .lg.green em { color: var(--green); } .br-legend .lg.blue em { color: #2f6db0; } .br-legend .lg.amber em { color: #b7791f; }
+  select.br-dir:disabled { opacity: 1; cursor: not-allowed; background-image: none; }
+  select.br-dir.need { border-color: #d69e2e; box-shadow: 0 0 0 3px rgba(214, 158, 46, .22); color: #b7791f; font-weight: 800; }
+  .un-prev { display: block; font-size: .82rem; color: var(--green); font-weight: 700; margin-top: 2px; }
   .br-form { grid-template-columns: repeat(4, 1fr); } .br-form .wide { grid-column: span 2; }
   @media (max-width: 900px) { .br-form { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 640px) { .br-form { grid-template-columns: 1fr; } .br-form .wide { grid-column: auto; } }
@@ -787,7 +790,6 @@
         <label class="br-l">النوع الافتراضي <select class="fld" id="brKind"><option value="expense">💸 مصروف</option><option value="income">💵 مبيعات نقدية</option><option value="deposit">🏦 إيداع بنكي</option><option value="adjust">⚖ فرق خزينة</option></select></label>
         <span class="note">كل سطر = حركة مستقلة برقم فاتورتها وصورتها (📎) وملاحظتها</span>
       </div>
-      <div class="br-legend" id="brLegend"></div>
       <div class="scroll"><table class="lines br-lines"><tr><th>البيان (اختر من السابق أو اكتب جديد)</th><th>المبلغ</th><th>الصنف</th><th>القسم</th><th>رقم الفاتورة</th><th>النوع</th><th>التأثير</th><th title="صورة الفاتورة">📎</th><th>ملاحظات</th><th></th></tr><tbody id="brLines"></tbody></table></div>
       <datalist id="dlBrDesc"></datalist><datalist id="dlBrItem"></datalist><datalist id="dlBrCat"></datalist>
       <div class="toolbar" style="margin-top:8px">
@@ -1512,7 +1514,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.2";
+const LATEST_POS = "6.3";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -5185,11 +5187,6 @@ function brSetBook(b) {
   const bank = b !== "cash";
   const T = (id, txt) => { const el = $(id); if (el) el.innerHTML = txt; };
   T("brAddTitle", bank ? "➕ تسجيل حركات البنك" : "➕ تسجيل حركات");
-  // ملخص تأثير كل نوع على الرصيد (لتقليل أخطاء اختيار «زيادة / نقص»)
-  const L = (k, t, eff, c) => `<span class="lg ${c}"><b>${k}</b> ${t} <em>${eff}</em></span>`;
-  T("brLegend", "<span class=\"lg-h\">📌 تأثير الحركة على " + (bank ? "رصيد البنك" : "رصيد الخزنة") + ":</span>" + (bank
-    ? L("➕ وارد / إيداع", "تحويل أو إيداع دخل الحساب", "➕ زيادة", "green") + L("➖ صادر / سحب", "تحويل أو سحب أو رسوم", "➖ نقص", "red") + L("🏪 إيداع نقدي من الخزنة", "نقدية الخزنة دخلت البنك", "➕ زيادة للبنك", "blue") + L("⚖ تسوية", "فرق بين الكشف والدفتر", "➕ أو ➖ حسب الفرق", "amber")
-    : L("💸 مصروف", "أي مبلغ خرج من الخزنة", "➖ نقص", "red") + L("💵 مبيعات نقدية", "نقدية المبيعات دخلت الخزنة", "➕ زيادة", "green") + L("🏦 إيداع بالبنك", "نقدية خرجت من الخزنة للبنك", "➖ نقص من الخزنة", "blue") + L("⚖ فرق خزينة", "الجرد الفعلي ≠ الدفتر", "زائد ← ➕ • عجز ← ➖", "amber")));
   T("brListTitle", bank ? "🏦 حركات البنك" : "📒 الحركات");
   T("brrH1", bank ? "الوارد والمنصرف حسب اليوم" : "المصروفات والمبيعات النقدية حسب اليوم");
   T("brrH2", bank ? "المنصرف حسب القسم" : "المصروفات حسب القسم");
@@ -5741,6 +5738,26 @@ function brLev(a, b) {
   for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
   return prev[b.length];
 }
+// تصحيح كلمة داخل البيان فقط (وليس البيان كله): الكلمة المطابقة لكلمة البحث أو الأقرب لها تُستبدل بالكتابة الصحيحة،
+// مع الحفاظ على «ال» و«وال» في أولها، والكلمة الملتصقة بغيرها (ماءالوادي) تُفصل • wordMode = false ← البيان كله يصبح الكتابة الصحيحة
+// البيان فيه كلمة البحث نفسها (كلمة مستقلة أو ملتصقة في أولها) ← محدد تلقائياً، والأشكال المشابهة تُحدد يدوياً
+function brUnExact(d, q0) {
+  const strip = w => brNorm(w).replace(/^(وال|ال)/, ""), nq = strip(q0);
+  if (q0.includes(" ")) return d.includes(q0);
+  return d.split(/\s+/).some(w => strip(w) === nq || (w.startsWith(q0) && w.length - q0.length >= 2));
+}
+function brUnFix(d, q0, q, wordMode) {
+  if (!wordMode) return q;
+  if (!q0) return d;
+  if (q0.includes(" ")) return d.includes(q0) ? d.split(q0).join(q) : d;
+  const strip = w => brNorm(w).replace(/^(وال|ال)/, "");
+  const nq = strip(q0), lim = nq.length <= 3 ? 1 : nq.length <= 6 ? 2 : 3;
+  const ws = d.split(/\s+/), ds = ws.map(w => brLev(strip(w), nq)), best = Math.min(...ds);
+  const keepPre = w => { const m = /^(وال|ال)/.exec(brNorm(w)); return m && !/^(وال|ال)/.test(brNorm(q)) && !/^(وال|ال)/.test(brNorm(q0)) ? w.slice(0, m[0].length) : ""; };
+  if (best <= lim) return ws.map((w, i) => ds[i] === best ? keepPre(w) + q : w).join(" ");
+  // كلمة ملتصقة تبدأ بكلمة البحث
+  return ws.map(w => w.startsWith(q0) && w.length - q0.length >= 2 ? q + " " + w.slice(q0.length) : w).join(" ");
+}
 async function brUnifyDlg() {
   if (!brCanCls()) { toast("تحتاج صلاحية التصنيف أو الاعتماد"); return; }
   openDlg("🔤 توحيد الكتابة", `<div class="form">
@@ -5769,33 +5786,23 @@ async function brUnifyDlg() {
       return { d, n, sc, same: d === q, word: wd <= lim && !ds.includes(qs) };
     }).filter(x => x.sc <= lim).sort((a, b) => a.sc - b.sc || b.n - a.n).slice(0, 200);
     $("unInfo").textContent = cands.length ? `${cands.length} شكل • ${cands.reduce((s, x) => s + x.n, 0)} حركة` : "لا توجد كتابات مشابهة";
-    $("unList").innerHTML = cands.map((x, i) => `<label><input type="checkbox" data-un="${i}" ${x.same && !fixDiff ? "" : "checked"}> <b>${esc(x.d)}</b>${x.same ? ' <span class="tag green">مطابق</span>' : x.sc ? ` <span class="tag amber">مختلف بـ ${x.sc} حرف</span>` : ""}<small class="note">${x.n} حركة</small></label>`).join("");
+    $("unList").innerHTML = cands.map((x, i) => `<label><input type="checkbox" data-un="${i}" ${(x.same && !fixDiff) || !brUnExact(x.d, q) ? "" : "checked"}> <b>${esc(x.d)}</b>${x.same ? ' <span class="tag green">مطابق</span>' : x.sc ? ` <span class="tag amber">مختلف بـ ${x.sc} حرف</span>` : ""}<small class="note">${x.n} حركة</small>${(() => { const pv = brUnFix(x.d, q, fx || q, $("unWord").checked); return pv !== x.d ? `<span class="un-prev">← ${esc(pv)}</span>` : ""; })()}</label>`).join("");
   };
   $("unQ").oninput = find;
+  $("unWord").onchange = () => { const keep = new Set([...document.querySelectorAll("[data-un]")].filter(c => !c.checked).map(c => c.dataset.un)); find(); document.querySelectorAll("[data-un]").forEach(c => { if (keep.has(c.dataset.un)) c.checked = false; }); };
   $("unFix").oninput = () => { const keep = new Set([...document.querySelectorAll("[data-un]")].filter(c => !c.checked).map(c => c.dataset.un)); find(); document.querySelectorAll("[data-un]").forEach(c => { if (keep.has(c.dataset.un) && !(cands[Number(c.dataset.un)] || {}).same) c.checked = false; }); };
   $("unAll").onchange = () => document.querySelectorAll("[data-un]").forEach(c => c.checked = $("unAll").checked);
   $("unOk").onclick = async () => {
     const q0 = $("unQ").value.trim(), q = $("unFix").value.trim() || q0;
     const sel = [...document.querySelectorAll("[data-un]:checked")].map(c => cands[Number(c.dataset.un)]).filter(x => !x.same || q !== q0 || $("unItem").value || $("unCat").value);
     if (!q0 || !sel.length) { toast("اختر الكتابات المطلوب تصحيحها"); return; }
-    if (!confirm(`تصحيح ${sel.length} شكل (${sel.reduce((a, x) => a + x.n, 0)} حركة) إلى «${q}»؟`)) return;
+    const chg = sel.map(x => [x.d, brUnFix(x.d, q0, q, $("unWord").checked)]).filter(p => p[0] !== p[1]);
+    if (!confirm(`تصحيح ${chg.length} شكل (${sel.filter(x => chg.some(p => p[0] === x.d)).reduce((a, x) => a + x.n, 0)} حركة):\n\n` + chg.slice(0, 8).map(p => `• ${p[0]}  ←  ${p[1]}`).join("\n") + (chg.length > 8 ? `\n… و${chg.length - 8} أخرى` : ""))) return;
     const wordMode = $("unWord").checked, qw = brNorm(q0), item = $("unItem").value.trim(), cat = $("unCat").value.trim();
     $("unOk").disabled = true; let n = 0;
     try {
       for (const x of sel) {
-        let nd = q;
-        if (wordMode) {
-          // استبدال الكلمة المطابقة للبحث (أو الأقرب لها) فقط داخل البيان بالكتابة الصحيحة
-          if (q0.includes(" ")) nd = x.d.includes(q0) ? x.d.split(q0).join(q) : (squash(x.d) === squash(q0) ? q : x.d);
-          else {
-            const ws = x.d.split(/\s+/), ds = ws.map(w => brLev(brNorm(w).replace(/^ال/, ""), qw.replace(/^ال/, "")));
-            const best = Math.min(...ds);
-            const re = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            // كلمة ملتصقة بغيرها (مثل «ماءالوادي») ← تُفصل وتُصحح
-            if (best > 2 && x.d.includes(q0)) nd = x.d.replace(new RegExp(re(q0) + "(?=\\S)", "g"), q + " ").replace(new RegExp(re(q0), "g"), q).replace(/\s+/g, " ").trim();
-            else nd = best > 3 ? x.d : ws.map((w, i) => ds[i] === best ? q : w).join(" ");
-          }
-        }
+        const nd = brUnFix(x.d, q0, q, wordMode);
         const upd = {}; if (nd !== x.d) upd.description = nd; if (item) upd.item = item; if (cat) upd.category = cat;
         if (!Object.keys(upd).length) continue;
         const { data, error } = await sb.from("branch_ledger").update(upd).eq("book", brBook).eq("description", x.d).select("id");
@@ -6242,14 +6249,22 @@ function brLineAdd(focus) {
     <td><input class="fld" data-f="c" list="dlBrCat" autocomplete="off"></td>
     <td><input class="fld br-inv" data-f="n" placeholder="رقم الفاتورة" autocomplete="off"></td>
     <td><select class="fld" data-f="k">${Object.entries(BR_KIND).filter(([k]) => k !== "opening").map(([k, v]) => `<option value="${k}" ${k === $("brKind").value ? "selected" : ""}>${v[0]}</option>`).join("")}</select></td>
-    <td><select class="fld br-dir" data-f="e" title="التأثير على الرصيد"><option value="1">➕ زيادة</option><option value="-1">➖ نقص</option></select></td>
+    <td><select class="fld br-dir" data-f="e" title="التأثير على الرصيد — يتحدد تلقائياً حسب النوع"><option value="" hidden>⚖ زائد أم عجز؟</option><option value="1">➕ زيادة</option><option value="-1">➖ نقص</option></select></td>
     <td class="br-att"><label class="btn sm ghost doc-pick br-clip" title="إرفاق صورة الفاتورة / PDF لهذه الحركة">📎<input type="file" accept="image/*,application/pdf" multiple hidden></label><button type="button" class="btn sm gray br-unclip hidden" title="إزالة المرفق">✖</button></td>
     <td><input class="fld br-note" data-f="o" placeholder="ملاحظة" autocomplete="off"></td>
     <td><button class="btn sm gray br-del" type="button" title="حذف السطر">×</button></td>`;
   const f = n => tr.querySelector(`[data-f=${n}]`);
-  const setDir = () => { if (!f("e").dataset.touched) f("e").value = String(brDefDir(f("k").value) || -1); paintDir(); };
-  const paintDir = () => { f("e").classList.toggle("up", f("e").value === "1"); f("e").classList.toggle("down", f("e").value === "-1"); };
-  f("k").onchange = () => { setDir(); brLinesTot(); };
+  // التأثير يتحدد تلقائياً حسب النوع (مصروف ← نقص، مبيعات ← زيادة، إيداع ← نقص من الخزنة / زيادة للبنك) ومقفول للكاشير،
+  // ما عدا «فرق خزينة / تسوية» فيختار زائد أو عجز • المدير يستطيع تغيير التأثير لأي نوع
+  const setDir = () => {
+    const k = f("k").value, e = f("e"), adj = k === "adjust";
+    if (adj) { if (!e.dataset.touched) e.value = ""; e.disabled = false; }
+    else { if (!e.dataset.touched || !brBoss()) e.value = String(brDefDir(k) || -1); e.disabled = !brBoss(); }
+    e.title = adj ? "اختر: ➕ زائد في الخزنة أو ➖ عجز" : brBoss() ? "تلقائي حسب النوع — يمكنك (كمدير) تغييره" : "تلقائي حسب النوع";
+    paintDir();
+  };
+  const paintDir = () => { f("e").classList.toggle("up", f("e").value === "1"); f("e").classList.toggle("down", f("e").value === "-1"); f("e").classList.toggle("need", f("e").value === ""); };
+  f("k").onchange = () => { delete f("e").dataset.touched; setDir(); brLinesTot(); };
   f("e").onchange = () => { f("e").dataset.touched = "1"; paintDir(); brLinesTot(); };
   setDir();
   const fileIn = tr.querySelector(".br-clip input"), clip = tr.querySelector(".br-clip"), unclip = tr.querySelector(".br-unclip");
@@ -6284,7 +6299,7 @@ function brLineAdd(focus) {
   if (focus) f("d").focus();
 }
 function brLinesTot() {
-  let t = 0, n = 0; [...$("brLines").children].forEach(tr => { const a = Number(tr.querySelector("[data-f=a]").value || 0); if (a > 0) { n++; t += Number(tr.querySelector("[data-f=e]").value) * a; } });
+  let t = 0, n = 0; [...$("brLines").children].forEach(tr => { const a = Number(tr.querySelector("[data-f=a]").value || 0); if (a > 0) { n++; t += Number(tr.querySelector("[data-f=e]").value || 0) * a; } });
   $("brLinesTot").textContent = `${t >= 0 ? "+" : "−"}${fmt(Math.abs(t))}${n > 1 ? ` (${n} حركات)` : ""}`;
 }
 async function brSaveMulti() {
@@ -6294,6 +6309,7 @@ async function brSaveMulti() {
     let d = g("d"); if (d && !tr.querySelector("[data-f=d]").dataset.nofix) { const fx = brSpellFix(d); if (fx.changes.length) { d = fx.text; tr.querySelector("[data-f=d]").value = d; } }
     if (!d && !a) return;
     if (!d || !(a > 0)) { bad.push(i + 1); return; }
+    if (g("k") === "adjust" && !g("e")) { bad.push(i + 1 + " (اختر زائد أم عجز)"); return; }
     const k = g("k"), c = brClassify(d, k === "income", brLearn);
     const row = { entry_date: $("brDate").value || iso(new Date()), kind: k, description: d, item: g("i") || c.item, category: g("c") || c.category, amount: a,
       invoice_no: g("n") || null, note: g("o") || null, book: brBook, dir: Number(g("e")) || brDefDir(k) || -1, source: "manual", status: brBoss() ? "approved" : "pending", seq: 9000 + new Date().getHours() * 60 + new Date().getMinutes() + rows.length };
