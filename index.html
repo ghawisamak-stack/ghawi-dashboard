@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<script>try { document.documentElement.dataset.theme = localStorage.getItem("gs-theme") || "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }</script>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("gs-theme") || "light"; } catch (e) { document.documentElement.dataset.theme = "light"; }
+try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.documentElement.style.setProperty("--fz", z); else if (innerWidth >= 1360) document.documentElement.style.setProperty("--fz", 1.08); } catch (e) { if (innerWidth >= 1360) document.documentElement.style.setProperty("--fz", 1.08); }</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -81,12 +82,20 @@
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.subtabs button:not(.on) { color: #a9d9e1; } }
   nav.subtabs button.on { background: var(--sea); color: #fff; box-shadow: 0 3px 10px rgba(23,128,143,.3); }
   nav.subtabs button .badge, nav.tabs button .badge { background: var(--red); color: #fff; border-radius: 10px; padding: 0 7px; font-size: .75rem; margin-inline-start: 4px; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 0; max-width: 1280px; margin: 0 auto; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 0; max-width: var(--maxw, 1560px); margin: 0 auto; }
   .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 20px; padding: 7px 14px; cursor: pointer; font-weight: 700; font-size: .9rem; }
   .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   .bar input[type=date] { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 6px 8px; }
 
-  main { max-width: 1280px; margin: 0 auto; padding: 12px 16px 40px; }
+  main { max-width: var(--maxw, 1560px); margin: 0 auto; padding: 12px 16px 40px; }
+  /* حجم الخط قابل للتكبير (A− / A+) ويُحفظ على الجهاز — افتراضياً أكبر قليلاً على الشاشات العريضة */
+  html { font-size: calc(16px * var(--fz, 1)); }
+  @media (min-width: 1360px) { html { --fz-auto: 1.08; } }
+  .card .chart.tall { height: 300px; }
+  header .fz { display: inline-flex; gap: 2px; } header .fz button { min-width: 34px; font-weight: 800; }
+  .mrows td { padding: 3px 2px; vertical-align: middle; } .mrows .fld { padding: 6px 6px; min-width: 0; width: 100%; font-size: .9rem; }
+  .mrows td.calc { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  .apx-diff { color: var(--amber, #b7791f); font-weight: 700; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .kpi { background: var(--card); border-radius: 14px; padding: 12px 14px; border: 1px solid var(--line); }
   .kpi .l { color: var(--muted); font-size: .85rem; font-weight: 700; }
@@ -428,6 +437,7 @@
     <span class="sync" id="sync">…</span>
     <button id="refresh" title="تحديث">⟳</button>
     <button id="fxBtn" title="تشغيل/إيقاف حركة الأسماك">🐟</button>
+    <span class="fz" dir="ltr"><button id="fzDown" title="تصغير الخط">A−</button><button id="fzUp" title="تكبير الخط">A+</button></span>
     <button id="theme" title="الوضع الليلي">◐</button>
     <button id="changePwd" title="تغيير كلمة المرور">🔑</button>
     <button id="logout">خروج</button>
@@ -588,6 +598,8 @@
         <button class="btn sm green" id="cuNew">➕ عميل جديد</button>
         <button class="btn sm ghost" id="cuCsv">📤 Excel</button>
       </div>
+      <div class="grid hidden" id="cuCharts" style="margin-bottom:12px"><div class="card"><h2>📊 شرائح العملاء</h2><div class="chart"><canvas id="cuChSeg"></canvas></div></div>
+        <div class="card"><h2>📊 أعلى 10 عملاء إنفاقاً</h2><div class="chart"><canvas id="cuChTop"></canvas></div></div></div>
       <div class="scroll" style="max-height:none" id="tblCustomers"></div>
     </div>
   </main></section>
@@ -666,6 +678,22 @@
       </div>
       <div class="scroll" id="tblSup"></div>
     </div>
+    <div class="grid" id="suCharts"><div class="card"><h2>📊 المستحق للموردين (أعلى 10)</h2><div class="chart"><canvas id="suChBal"></canvas></div></div>
+      <div class="card"><h2>📊 المشتريات والسداد آخر 6 أشهر</h2><div class="chart"><canvas id="suChMonths"></canvas></div></div></div>
+    <div class="card" style="margin-top:12px" id="apxSupCard">
+      <h2>📊 أرصدة الموردين في Apex <span class="tag" id="apxSupInfo"></span></h2>
+      <div class="toolbar">
+        <input type="search" id="apxSupSearch" placeholder="🔍 اسم المورد">
+        <label style="font-weight:600"><input type="checkbox" id="apxSupZero"> إظهار الأرصدة الصفرية</label>
+        <button class="btn sm ghost" id="apxSupCsv">📤 Excel</button>
+        <button class="btn sm ghost" id="apxSupPrint">🖨 طباعة</button>
+      </div>
+      <div class="kpis" id="apxSupKpis"></div>
+      <div class="grid"><div class="card"><h2>أعلى 10 أرصدة مستحقة (Apex)</h2><div class="chart tall"><canvas id="apxSupCh"></canvas></div></div>
+        <div class="card"><h2>تركيب الحركة (Apex)</h2><div class="chart tall"><canvas id="apxSupMix"></canvas></div></div></div>
+      <div class="scroll" style="margin-top:10px" id="tblApxSup"></div>
+      <p class="note">تُقرأ من برنامج Apex عبر الجسر كل 30 دقيقة (الإصدار 1.4). «الرصيد المحسوب» = الافتتاحي + المتبقي من فواتير الشراء − المرتجعات − سندات الصرف + سندات القبض − الخصم المكتسب، و«حسب كشف Apex» هو مجموع (دائن − مدين) في سندات Apex — راجع أيهما يطابق كشف المورد عندكم.</p>
+    </div>
     <div class="card" style="margin-top:12px">
       <h2>🧾 آخر فواتير المشتريات والسدادات</h2>
       <div class="grid" style="margin-top:0">
@@ -686,6 +714,8 @@
         <button class="btn sm" id="stFishRep">📊 تقرير الأسماك</button>
         <button class="btn sm" id="stMatRep">📊 تقرير المواد</button>
       </div>
+      <div class="grid" id="stCharts" style="margin-bottom:12px"><div class="card"><h2>📊 حالة الأصناف</h2><div class="chart"><canvas id="stChState"></canvas></div></div>
+        <div class="card"><h2>📊 أعلى الأصناف قيمةً في المخزون (الرصيد × آخر تكلفة)</h2><div class="chart"><canvas id="stChValue"></canvas></div></div></div>
       <div class="scroll" style="max-height:none" id="tblStockFull"></div>
       <p class="note">اضغط على أي صنف لتسجيل وارد أو هالك أو جرد أو عرض حركاته. الأسماك تظهر بعد أول وارد لها.</p>
     </div>
@@ -1072,6 +1102,8 @@
           <button class="btn sm ghost" id="hmCsv">📤 Excel</button>
         </div>
         <div class="kpis" id="hmKpis"></div>
+        <div class="grid hidden" id="hmCharts"><div class="card"><h2>📊 الحركات حسب النوع</h2><div class="chart"><canvas id="hmChKind"></canvas></div></div>
+          <div class="card"><h2>📊 أعلى الموظفين (بدون الرواتب)</h2><div class="chart"><canvas id="hmChEmp"></canvas></div></div></div>
         <div class="scroll" style="max-height:none;margin-top:10px" id="tblHm"></div>
       </div>
       <div class="hpane hidden" id="h-pay">
@@ -1262,6 +1294,19 @@ const fmt = n => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits:
 const fmtQ = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let period = "today", charts = {}, refreshTimer = null;
+
+// ----- حجم العرض (A− / A+) -----
+function setFz(z) {
+  z = Math.max(0.85, Math.min(1.4, Math.round(z * 100) / 100));
+  document.documentElement.style.setProperty("--fz", z);
+  try { localStorage.setItem("gs-fz", String(z)); } catch (e) {}
+  if (typeof Chart !== "undefined") Object.values(Chart.instances || {}).forEach(c => { try { c.resize(); } catch (e) {} });
+  toast("حجم العرض " + Math.round(z * 100) + "%", 1500);
+}
+const curFz = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fz")) || 1;
+$("fzUp").onclick = () => setFz(curFz() + 0.06);
+$("fzDown").onclick = () => setFz(curFz() - 0.06);
+$("fzUp").oncontextmenu = $("fzDown").oncontextmenu = e => { e.preventDefault(); try { localStorage.removeItem("gs-fz"); } catch (x) {} setFz(innerWidth >= 1360 ? 1.08 : 1); };
 
 // ----- الوضع الليلي -----
 try { document.documentElement.dataset.theme = localStorage.getItem("gs-theme") || "light"; } catch (e) {}
@@ -1514,7 +1559,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.3";
+const LATEST_POS = "6.4";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -2181,7 +2226,7 @@ async function loadLog() {
     "customer.upsert": "عميل", "customer.delete": "حذف عميل", "customer.points": "نقاط عميل", "supplier.upsert": "مورد", "supplier.payment": "سداد مورد",
     "purchase.add": "فاتورة مشتريات", "supplier.move.delete": "حذف حركة مورد", "stock.move": "حركة مخزون", "stock.min": "حد أدنى", "material.upsert": "مادة",
     "journal.save": "قيد", "journal.delete": "حذف قيد", "voucher.save": "سند", "account.upsert": "حساب", "account.delete": "حذف حساب", "acc.post": "ترحيل", "offer.create": "عرض جديد", "offer.delete": "حذف عرض",
-    "hr.emp.upsert": "موظف", "hr.move.add": "حركة موظف", "hr.move.delete": "حذف حركة موظف", "hr.stop.save": "توقف موظف", "hr.stop.return": "عودة موظف", "hr.stop.delete": "حذف توقف",
+    "hr.emp.upsert": "موظف", "hr.move.add": "حركة موظف", "hr.move.edit": "تعديل حركة موظف", "hr.move.delete": "حذف حركة موظف", "hr.stop.save": "توقف موظف", "hr.stop.return": "عودة موظف", "hr.stop.delete": "حذف توقف",
     "hr.pay.edit": "تعديل المسير", "hr.payroll.approve": "اعتماد رواتب", "hr.payroll.pay": "صرف رواتب", "hr.payroll.unapprove": "إلغاء اعتماد رواتب",
     "count.save": "جرد", "pr.save": "طلب شراء", "pr.status": "حالة طلب شراء", "pr.delete": "حذف طلب شراء", "material.delete": "حذف مادة",
     "social.link": "رابط منصة", "social.hashtags": "هاشتاقات", "social.post.add": "منشور", "social.post.delete": "حذف منشور", "user.update": "مستخدم", "admin.setting": "إعداد",
@@ -2226,6 +2271,35 @@ function cellFmt(v, col, num) {
   if (typeof v === "string" && (/%$/.test(v.trim()) || isNaN(Number(v)))) return esc(v);
   if (/%/.test(col)) return Number(v).toFixed(1);
   return MONEY.test(col) ? fmt(v) : fmtQ(v);
+}
+const EN_DICT = {"التاريخ": "Date", "الوقت": "Time", "اليوم": "Day", "الشهر": "Month", "السنة": "Year", "الفترة": "Period", "من": "From", "إلى": "To", "التاريخ والوقت": "Date & Time", "البيان": "Description", "الوصف": "Description", "ملاحظات": "Notes", "ملاحظة": "Note", "الملاحظات": "Notes", "الحالة": "Status", "النوع": "Type", "التصنيف": "Category", "القسم": "Section", "الأقسام": "Sections", "المجموعة": "Group", "المجموعات": "Groups", "البند": "Item", "القيمة": "Value", "المبلغ": "Amount", "المبالغ": "Amounts", "الإجمالي": "Total", "المجموع": "Sum", "الصافي": "Net", "النسبة": "Percent", "%": "%", "المتوسط": "Average", "العدد": "Count", "الكمية": "Quantity", "الوحدة": "Unit", "السعر": "Price", "التكلفة": "Cost", "الربح": "Profit", "هامش الربح": "Profit Margin", "الضريبة": "VAT", "ضريبة القيمة المضافة": "VAT", "الخصم": "Discount", "الخصومات": "Discounts", "الرصيد": "Balance", "رصيد": "Balance", "مدين": "Debit", "دائن": "Credit", "المدين": "Debit", "الدائن": "Credit", "الرصيد الافتتاحي": "Opening Balance", "رصيد أول المدة": "Opening Balance", "الاسم": "Name", "اسم": "Name", "الاسم الإنجليزي": "English Name", "بالإنجليزية": "English", "الجوال": "Mobile", "الهاتف": "Phone", "العنوان": "Address", "البريد": "Email", "الرقم": "No.", "رقم": "No.", "م": "#", "#": "#", "الكود": "Code", "الرابط": "Link", "الرسالة": "Message", "المصدر": "Source", "بواسطة": "By", "المستخدم": "User", "سجلها": "Recorded By", "الأيام": "Days", "أيام": "Days", "الساعة": "Hour", "المرات": "Times", "مرات": "Times", "التغير": "Change", "الفرق": "Difference", "السابق": "Previous", "الحالي": "Current", "المبيعات": "Sales", "مبيعات": "Sales", "الطلب": "Order", "الطلبات": "Orders", "عدد الطلبات": "Orders Count", "رقم الطلب": "Order No.", "الفاتورة": "Invoice", "الفواتير": "Invoices", "رقم الفاتورة": "Invoice No.", "الفاتورة الأصلية": "Original Invoice", "العميل": "Customer", "العملاء": "Customers", "الكاشير": "Cashier", "الوردية": "Shift", "الطاولة": "Table", "طريقة الدفع": "Payment Method", "الدفع": "Payment", "نقدي": "Cash", "شبكة": "Card", "مقسم": "Split", "أخرى": "Other", "غير مدفوع": "Unpaid", "تحويل بنكي": "Bank Transfer", "آجل": "Credit", "محلي": "Dine-in", "سفري": "Takeaway", "توصيل": "Delivery", "تطبيقات": "Apps", "طاولات": "Tables", "المرتجعات": "Returns", "المرتجع": "Return", "مرتجع": "Return", "إجمالي المبيعات": "Total Sales", "صافي المبيعات": "Net Sales", "متوسط الطلب": "Average Order", "متوسط الفاتورة": "Average Invoice", "آخر طلب": "Last Order", "أول طلب": "First Order", "الأصناف الأكثر مبيعاً": "Top Selling Items", "ساعات الذروة": "Peak Hours", "المبيعات النقدية": "Cash Sales", "مبيعات الشبكة": "Card Sales", "غاوي سمك": "Ghawi Samak", "Apex": "Apex", "القناة": "Channel", "المنصة": "Platform", "المنصات": "Platforms", "التطبيق": "App", "العمولة": "Commission", "رسوم التوصيل": "Delivery Fee", "التجهيز": "Preparation", "الانتظار": "Waiting", "جاهز": "Ready", "تسليم": "Delivered", "وقت الطلب": "Order Time", "التقييم": "Rating", "النقاط": "Points", "قيمة النقاط": "Points Value", "الكوبون": "Coupon", "العرض": "Offer", "العروض": "Offers", "الصنف": "Item", "الأصناف": "Items", "اسم الصنف": "Item Name", "رقم الصنف": "Item No.", "الحجم": "Size", "الأحجام": "Sizes", "بالكيلو": "By Kg", "الوزن": "Weight", "كجم": "Kg", "المخزون": "Stock", "الرصيد الحالي": "Current Stock", "الحد الأدنى": "Minimum", "يحتاج طلب": "Needs Order", "الوارد": "Incoming", "الصادر": "Outgoing", "الهالك": "Waste", "الجرد": "Stock Count", "المواد": "Materials", "المادة": "Material", "الأسماك": "Fish", "طريقة الطهي": "Cooking Method", "الطهي": "Cooking", "رصيد الشيت": "Sheet Balance", "الكمية المطلوبة": "Requested Qty", "رقم الكتالوج": "Catalog No.", "رقم في الكتالوج": "Catalog ID", "رابط الطلب": "Order Link", "رابط الصورة": "Image Link", "الصورة": "Image", "المورد": "Supplier", "الموردون": "Suppliers", "الموردين": "Suppliers", "المشتريات": "Purchases", "مشتريات": "Purchases", "المسدد": "Paid", "المدفوع": "Paid", "المتبقي": "Remaining", "المستحق": "Due", "المستحق له": "Due to Supplier", "السداد": "Payment", "سداد": "Payment", "السدادات": "Payments", "سندات الصرف": "Payment Vouchers", "سند صرف": "Payment Voucher", "سند قبض": "Receipt Voucher", "طلب الشراء": "Purchase Request", "طلبات الشراء": "Purchase Requests", "آخر شراء": "Last Purchase", "عدد الفواتير": "Invoices Count", "الرقم الضريبي": "VAT No.", "حسب كشف Apex": "Per Apex Ledger", "الرصيد المستحق": "Balance Due", "مرتجعات المشتريات": "Purchase Returns", "خصم مكتسب": "Earned Discount", "الحساب": "Account", "الحسابات": "Accounts", "رقم الحساب": "Account No.", "اسم الحساب": "Account Name", "القيد": "Entry", "القيود": "Entries", "المصروف": "Expense", "المصروفات": "Expenses", "مصروف": "Expense", "الإيرادات": "Revenue", "الإيراد": "Revenue", "الخزنة": "Cash Box", "البنك": "Bank", "الإيداع": "Deposit", "إيداع بالبنك": "Bank Deposit", "الإيداعات البنكية": "Bank Deposits", "فرق خزينة": "Cash Difference", "التأثير": "Effect", "زيادة": "Increase", "نقص": "Decrease", "الوارد والمنصرف": "In & Out", "المنصرف": "Outflow", "وارد": "Inflow", "صادر": "Outflow", "تسوية": "Adjustment", "رصيد الخزنة": "Cash Balance", "رصيد البنك": "Bank Balance", "رصيد أول الفترة": "Opening Balance", "رصيد آخر الفترة": "Closing Balance", "صافي الحركة": "Net Movement", "عدد الحركات": "Movements", "الحركة": "Movement", "الحركات": "Movements", "مبيعات نقدية": "Cash Sales", "بانتظار المراجعة": "Pending Review", "معتمد": "Approved", "مرفوض": "Rejected", "مركز التكلفة": "Cost Center", "المرفقات": "Attachments", "صورة الفاتورة": "Invoice Image", "الموظف": "Employee", "الموظفون": "Employees", "الموظفين": "Employees", "رقم الموظف": "Employee No.", "الوظيفة": "Job", "الجنسية": "Nationality", "الإقامة / الهوية": "ID / Iqama", "الراتب": "Salary", "الرواتب": "Salaries", "الراتب الأساسي": "Basic Salary", "بدل السكن": "Housing Allowance", "بدل الانتقال": "Transport Allowance", "بدل الإعاشة": "Food Allowance", "بدلات أخرى": "Other Allowances", "إجمالي الراتب": "Gross Salary", "صافي الراتب": "Net Salary", "سلفة": "Advance", "سلف": "Advances", "غياب": "Absence", "خصم": "Deduction", "حافز": "Bonus", "حوافز": "Bonuses", "رواتب مستحقة": "Salaries Due", "الصرف": "Payment", "طريقة الصرف": "Payment Method", "بنك": "Bank", "التفاصيل": "Details", "المسير": "Payroll", "مسير الرواتب": "Payroll", "أيام الغياب": "Absence Days", "التوقف": "Suspension", "العودة": "Return", "الذمم": "Receivables", "قسط الذمم": "Installment", "الكفالة": "Guarantee", "تاريخ الالتحاق": "Join Date", "الآيبان": "IBAN", "تقرير": "Report", "التقارير": "Reports", "تقرير المبيعات": "Sales Report", "حركات الموظفين": "Employee Movements", "كشف الحساب": "Account Statement", "كشف حساب": "Statement", "دفتر المطعم": "Restaurant Cash Book", "دفتر البنك": "Bank Book", "الإجمالي العام": "Overall Summary", "مقارنة": "Comparison", "المقارنة": "Comparison", "أرصدة الموردين في Apex": "Supplier Balances in Apex", "الأصناف والأسعار": "Items & Prices", "تقرير الأسماك": "Fish Report", "تقرير المواد": "Materials Report", "الطلب أونلاين": "Online Orders", "أونلاين": "Online", "استلام": "Pickup", "الموعد": "Schedule", "مسبق": "Pre-order", "آخر يوم عمل": "Last Working Day", "أيام التوقف": "Stop Days", "أُنشئ": "Created", "الأصناف بعد": "Items After", "الأصناف قبل": "Items Before", "الإجمالي (د)": "Total (min)", "الاستخدام": "Usage", "الانتظار (د)": "Waiting (min)", "التجهيز (د)": "Preparation (min)", "الجرد الفعلي": "Actual Count", "الحذف": "Deletion", "الحوافز": "Incentives", "الرصيد السابق": "Previous Balance", "السبب": "Reason", "الشاشات": "Screens", "الصلاحيات": "Permissions", "الصلاحية": "Permission", "الطبيعة": "Nature", "الطريقة": "Method", "العملية": "Operation", "الغياب والتوقف": "Absence & Stops", "المتبقي من الذمم": "Remaining Receivables", "المجموع التراكمي": "Running Total", "المدة": "Duration", "المرحلة": "Stage", "المستقطع": "Deducted", "المستقطع من الذمم": "Deducted from Receivables", "المستوى": "Level", "المعاينة": "Preview", "النتيجة": "Result", "النص": "Text", "النوع والموعد": "Type & Schedule", "بعد": "After", "قبل": "Before", "بنك / مدد": "Bank / Mada", "تاريخ العودة": "Return Date", "رصيد البرنامج": "System Balance", "رصيد الذمم": "Receivables Balance", "رقم الكاشير": "Cashier No.", "سعر الوحدة": "Unit Price", "صافي الفروقات": "Net Differences", "صنف البرنامج": "System Item", "صنف الكتالوج": "Catalog Item", "طلب زد": "Zid Order", "غياب/توقف": "Absence/Stop", "قيمة الفرق": "Difference Value", "قيمة المحذوف": "Deleted Value", "كفالة / خصم خاص": "Guarantee / Special Discount", "ما الذي تغير": "What Changed", "متاح": "Available", "مفعل": "Enabled", "ملاحظة العميل": "Customer Note", "منتج المتجر": "Store Product", "منذ": "Since", "وقت الاعتماد": "Approval Time", "وقت العرض": "Display Time", "يوم الطلب": "Order Day", "طرق الدفع": "Payment Methods", "مبيعات Apex": "Apex Sales", "أرصدة الموردين": "Supplier Balances", "الرصيد المحسوب": "Computed Balance", "سندات القبض": "Receipt Vouchers", "تعديل حركة": "Edit Movement"};
+// الترجمة الإنجليزية للملفات المصدرة (Excel / الطباعة): «عربي / English» للعناوين ورؤوس الأعمدة والقيم القصيرة المعروفة
+function enOf(s, exactOnly) {
+  s = String(s ?? "").replace(/\s+/g, " ").trim();
+  if (!s || !/[؀-ۿ]/.test(s)) return "";
+  const clean = x => x.replace(/^[^؀-ۿA-Za-z0-9#%]+/u, "").replace(/[:：]+$/, "").trim();
+  const look = x => { x = clean(x); if (!x) return ""; if (EN_DICT[x]) return EN_DICT[x]; if (/^ال/.test(x) && EN_DICT[x.slice(2)]) return EN_DICT[x.slice(2)]; if (EN_DICT["ال" + x]) return EN_DICT["ال" + x]; return ""; };
+  const direct = look(s);
+  if (direct || exactOnly) return direct;
+  const parts = s.split(/\s*(?:—|–| - |\/|•|\||\(|\))\s*/).map(p => p.trim()).filter(Boolean);
+  if (parts.length < 2) return "";
+  let any = false;
+  const tr = parts.map(p => { const t = look(p); if (t) { any = true; return t; } return /[؀-ۿ]/.test(p) ? null : p; });
+  return any && tr.every(t => t !== null) ? tr.join(" — ") : "";
+}
+function bi(s, sep) { s = String(s ?? ""); if (/ \/ [A-Za-z]/.test(s)) return s; const e = enOf(s); return e ? `${s}${sep || " / "}${e}` : s; }
+function biRes(res) {
+  if (!res || res._bi) return res;
+  const r = Object.assign({}, res, { _bi: true, sheet: res.sheet || res.title });
+  r.title = bi(res.title || "", " — ");
+  if (res.sub) r.sub = bi(res.sub, " — ");
+  if (typeof res.summary === "string" && res.summary.length <= 40) r.summary = bi(res.summary, " — ");
+  r.tables = (res.tables || []).map(t => Object.assign({}, t, {
+    title: t.title ? bi(t.title, " — ") : t.title,
+    cols: (t.cols || []).map(c => bi(c)),
+    rows: (t.rows || []).map(row => Array.isArray(row) ? row.map(v => { if (typeof v !== "string" || v.length > 24) return v; const e = enOf(v, true); return e ? `${v} / ${e}` : v; }) : row)
+  }));
+  return r;
 }
 function reportHtml(res, ctx = {}) {
   let h = `<div class="rep-head"><div><div class="t">${esc(res.title)}</div><div class="s">${esc(res.sub || "")}${res.generated_at ? " • " + esc(res.generated_at) : ""}</div></div>
@@ -2374,16 +2448,19 @@ function xlsxBlob(res) {
     ["xl/styles.xml", XL_STYLES]
   ]);
 }
-function exportCsv(res) { // الاسم القديم محفوظ — كل أزرار «📤 Excel» تمر من هنا
+function exportCsv(res) { // الاسم القديم محفوظ — كل أزرار «📤 Excel» تمر من هنا (عربي + English)
   try {
+    const fname = (res.title || "تقرير").replace(/[\\/:*?"<>|]/g, "_");
+    res = biRes(res);
     const blob = xlsxBlob(res), a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = (res.title || "تقرير").replace(/[\\/:*?"<>|]/g, "_") + ".xlsx";
+    a.download = fname + ".xlsx";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch (e) { console.error(e); toast("تعذر إنشاء ملف Excel: " + e.message, 5000); }
 }
 function printReport(res) {
+  res = biRes(res);
   const w = window.open("", "_blank");
   if (!w) { toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
   const body = reportHtml(res).replace(/<div class="actions"[\s\S]*?<\/div><\/div>/, "</div>");
@@ -2769,8 +2846,21 @@ function customerList() {
     }
   });
 }
+function customerCharts(list) {
+  $("cuCharts").classList.toggle("hidden", !customers.length);
+  if (!customers.length) return;
+  let vip = 0, loyal = 0, fresh = 0, away = 0, other = 0, never = 0;
+  list.forEach(c => { const ds = daysSince(c.last_order), n = daysSince(c.created_at || c.last_order);
+    if (!c.orders_count) never++; else if (/VIP/i.test(c.tags || "") || Number(c.total_spent) >= 1000) vip++; else if (ds != null && ds >= 30) away++; else if (c.orders_count >= 5) loyal++; else if (n != null && n <= 30) fresh++; else other++; });
+  draw("cuChSeg", { type: "doughnut", data: { labels: ["👑 VIP", "🔁 دائمون", "🆕 جدد", "😴 غائبون 30+", "عاديون", "لم يطلبوا"], datasets: [{ data: [vip, loyal, fresh, away, other, never],
+    backgroundColor: ["#c88552", "#2f9e6e", "#4bacc6", "#c0504d", "#467ca8", "#a5a5a5"] }] } });
+  const top = list.slice().sort((a, b) => Number(b.total_spent || 0) - Number(a.total_spent || 0)).slice(0, 10).filter(c => Number(c.total_spent) > 0);
+  draw("cuChTop", { type: "bar", data: { labels: top.map(c => c.name || c.phone), datasets: [{ label: "الإنفاق", data: top.map(c => Number(c.total_spent)), backgroundColor: "#467ca8", borderRadius: 6 }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+}
 function renderCustomers() {
   const list = customerList();
+  try { customerCharts(list); } catch (e) { console.warn(e); }
   $("cuCount").textContent = list.length + " عميل";
   if (!list.length) { $("tblCustomers").innerHTML = '<div class="empty">' + (customers.length ? "لا توجد نتائج" : "تظهر قائمة العملاء بعد أول مزامنة من البرنامج (الإصدار 3.4)") + "</div>"; return; }
   const shown = list.slice(0, 400);
@@ -2859,7 +2949,54 @@ async function loadSuppliers() {
   $("tblPurch").querySelectorAll("tr[data-p]").forEach(tr => tr.onclick = () => drill("supplier_move", "P" + tr.dataset.p, {}));
   $("tblPays").innerHTML = pays.length ? '<table><tr><th>التاريخ</th><th>المورد</th><th class="hm">الطريقة</th><th>السداد</th></tr>' + pays.map(p => `<tr>
       <td class="n">${esc(String(p.pay_date).slice(0, 10))}</td><td>${esc(sName(p.supplier_id))}</td><td class="hm">${esc(p.method || "")}</td><td class="n">${fmt(p.amount)}</td></tr>`).join("") + "</table>" : '<div class="empty">لا توجد سدادات</div>';
+  // رسوم الموردين: أعلى المستحقات + المشتريات والسداد شهرياً (من آخر 60 فاتورة/سداد)
+  const top = list.filter(x => Number(x.balance) > 0).sort((a, b) => b.balance - a.balance).slice(0, 10);
+  draw("suChBal", { type: "bar", data: { labels: top.map(x => x.name), datasets: [{ label: "المستحق", data: top.map(x => Number(x.balance)), backgroundColor: "#c0504d", borderRadius: 6 }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+  const mons = []; { const d0 = businessToday(); d0.setDate(1); for (let i = 5; i >= 0; i--) { const d = new Date(d0); d.setMonth(d0.getMonth() - i); mons.push(iso(d).slice(0, 7)); } }
+  const pm = mons.map(m => purch.filter(p => String(p.purchase_date).slice(0, 7) === m).reduce((a, p) => a + Number(p.total || 0), 0));
+  const ym = mons.map(m => pays.filter(p => String(p.pay_date).slice(0, 7) === m).reduce((a, p) => a + Number(p.amount || 0), 0));
+  draw("suChMonths", { type: "bar", data: { labels: mons, datasets: [{ label: "المشتريات", data: pm, backgroundColor: "#467ca8", borderRadius: 6 }, { label: "السداد", data: ym, backgroundColor: "#2f9e6e", borderRadius: 6 }] } });
+  loadApexSuppliers();
 }
+let apxSup = null;
+async function loadApexSuppliers() {
+  const { data, error } = await sb.from("apex_suppliers").select("*").order("balance", { ascending: false });
+  if (error) { $("apxSupInfo").textContent = ""; $("tblApxSup").innerHTML = '<div class="empty">⚠ شغّل ملف SQL رقم 24 في Supabase ثم حدّث جسر Apex إلى الإصدار 1.4</div>'; $("apxSupKpis").innerHTML = ""; return; }
+  apxSup = data || [];
+  renderApexSuppliers();
+}
+function apxSupList() {
+  const q = $("apxSupSearch").value.trim(), z = $("apxSupZero").checked;
+  return (apxSup || []).filter(x => (!q || String(x.name || "").includes(q)) && (z || Math.abs(Number(x.balance)) >= 0.01 || Math.abs(Number(x.ledger_balance)) >= 0.01));
+}
+function renderApexSuppliers() {
+  if (!apxSup) return;
+  if (!apxSup.length) { $("tblApxSup").innerHTML = '<div class="empty">لم تصل أرصدة الموردين من Apex بعد — حدّث الجسر إلى 1.4 وشغّله (ملف 3 أو التشغيل التلقائي)</div>'; $("apxSupKpis").innerHTML = ""; $("apxSupInfo").textContent = ""; return; }
+  const L = apxSupList(), S = k => L.reduce((a, x) => a + Number(x[k] || 0), 0);
+  const upd = apxSup.reduce((m, x) => x.updated_at > m ? x.updated_at : m, "");
+  $("apxSupInfo").textContent = `${L.length} مورد • آخر تحديث ${upd ? new Date(upd).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) : "—"}`;
+  $("apxSupKpis").innerHTML = `<div class="kpi main"><div class="l">الرصيد المستحق للموردين</div><div class="v">${fmt(S("balance"))}</div></div>
+    <div class="kpi"><div class="l">حسب كشف Apex</div><div class="v">${fmt(S("ledger_balance"))}</div></div>
+    <div class="kpi"><div class="l">المشتريات</div><div class="v">${fmt(S("purchases"))}</div></div><div class="kpi"><div class="l">المرتجعات</div><div class="v">${fmt(S("returns"))}</div></div>
+    <div class="kpi"><div class="l">سندات الصرف</div><div class="v">${fmt(S("payments"))}</div></div><div class="kpi"><div class="l">الأرصدة الافتتاحية</div><div class="v">${fmt(S("opening"))}</div></div>`;
+  $("tblApxSup").innerHTML = L.length ? `<table><tr><th>المورد</th><th class="hm">الجوال</th><th class="hm">الافتتاحي</th><th>المشتريات</th><th class="hm">المرتجعات</th><th class="hm">المسدد نقداً بالفواتير</th><th>سندات الصرف</th><th class="hm">سندات القبض</th><th class="hm">خصم مكتسب</th><th>الرصيد المحسوب</th><th>حسب كشف Apex</th><th class="hm">آخر شراء</th></tr>` +
+    L.map(x => { const df = Math.abs(Number(x.balance) - Number(x.ledger_balance)) >= 1;
+      return `<tr><td><b>${esc(x.name)}</b></td><td class="n hm">${esc(x.phone || "")}</td><td class="n hm">${fmt(x.opening)}</td><td class="n">${fmt(x.purchases)}<div class="note" style="margin:0">${x.purchases_count || 0} فاتورة</div></td><td class="n hm">${fmt(x.returns)}</td>
+      <td class="n hm">${fmt(x.paid)}</td><td class="n">${fmt(x.payments)}</td><td class="n hm">${fmt(x.receipts)}</td><td class="n hm">${fmt(x.discounts)}</td>
+      <td class="n"><b style="color:${Number(x.balance) > 0 ? "var(--red)" : "var(--green)"}">${fmt(x.balance)}</b></td><td class="n ${df ? "apx-diff" : ""}">${fmt(x.ledger_balance)}</td><td class="n hm">${esc(x.last_purchase || "")}</td></tr>`; }).join("") + "</table>"
+    : '<div class="empty">لا توجد نتائج</div>';
+  const top = L.filter(x => Number(x.balance) > 0).slice().sort((a, b) => b.balance - a.balance).slice(0, 10);
+  draw("apxSupCh", { type: "bar", data: { labels: top.map(x => x.name), datasets: [{ label: "الرصيد", data: top.map(x => Number(x.balance)), backgroundColor: "#c0504d", borderRadius: 6 }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+  draw("apxSupMix", { type: "doughnut", data: { labels: ["المسدد بالفواتير", "سندات الصرف", "المرتجعات", "الخصم المكتسب", "المتبقي المستحق"],
+    datasets: [{ data: [S("paid"), S("payments"), S("returns"), S("discounts"), Math.max(0, S("balance"))], backgroundColor: ["#2f9e6e", "#4bacc6", "#8064a2", "#9bbb59", "#c0504d"] }] } });
+}
+const apxSupReport = () => repFromRows("أرصدة الموردين في Apex", new Date().toISOString().slice(0, 10), ["المورد", "الجوال", "الرصيد الافتتاحي", "المشتريات", "عدد الفواتير", "المرتجعات", "المسدد", "سندات الصرف", "سندات القبض", "خصم مكتسب", "الرصيد المحسوب", "حسب كشف Apex", "آخر شراء"],
+  apxSupList().map(x => [x.name, x.phone || "", n2(x.opening), n2(x.purchases), n2(x.purchases_count), n2(x.returns), n2(x.paid), n2(x.payments), n2(x.receipts), n2(x.discounts), n2(x.balance), n2(x.ledger_balance), x.last_purchase || ""]), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+$("apxSupSearch").oninput = renderApexSuppliers; $("apxSupZero").onchange = renderApexSuppliers;
+$("apxSupCsv").onclick = () => apxSup && apxSup.length && exportCsv(apxSupReport());
+$("apxSupPrint").onclick = () => apxSup && apxSup.length && printReport(apxSupReport());
 $("suInactive").onchange = loadSuppliers;
 $("suNew").onclick = () => supplierForm(null);
 $("suPurchase").onclick = () => purchaseForm();
@@ -2988,6 +3125,11 @@ function renderStockView() {
       <td class="n hm">${Number(s.last_cost) ? fmt(s.last_cost) : ""}</td><td>${low(s) ? '<span class="tag red">⚠ ' + (Number(s.balance) < 0 ? "سالب" : "منخفض") + "</span>" : '<span class="tag green">✔</span>'}</td></tr>`).join("") + "</table>"
     : '<div class="empty">لا توجد أصناف</div>';
   $("tblStockFull").querySelectorAll("tr[data-k]").forEach(tr => tr.onclick = () => stockDialog(tr.dataset.k));
+  const neg = list.filter(x => Number(x.balance) < 0).length, lw = list.filter(low).length - neg;
+  draw("stChState", { type: "doughnut", data: { labels: ["✔ جيد", "⚠ منخفض", "⛔ سالب"], datasets: [{ data: [list.length - lw - neg, lw, neg], backgroundColor: ["#2f9e6e", "#f0ad4e", "#c0504d"] }] } });
+  const val = list.map(x => [x.item_name, Math.max(0, Number(x.balance)) * Number(x.last_cost || 0)]).filter(v => v[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  draw("stChValue", { type: "bar", data: { labels: val.map(v => v[0]), datasets: [{ label: "القيمة", data: val.map(v => v[1]), backgroundColor: "#467ca8", borderRadius: 6 }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } } } });
 }
 $("stType").onchange = renderStockView;
 $("stSearch").oninput = renderStockView;
@@ -3844,35 +3986,106 @@ function empForm(e) {
     if (await send({ kind: "hr.emp.upsert", payload })) $("dlg").close();
   };
 }
+function hmMonths() { return [-2, -1, 0, 1, 2].map(i => { const d = businessToday(); d.setDate(1); d.setMonth(d.getMonth() + i); return iso(d).slice(0, 7); }); }
+function hmCheck(p) { return p.kind === "absence" ? p.days > 0 : (p.amount > 0 || ((p.kind === "deduct" || p.kind === "bonus") && p.days > 0)); }
+// تعديل حركة مسجلة (سلفة / غياب / خصم / حافز ...) — الرواتب المعتمدة والمصروفة تُعدل من المسير
+function moveEditForm(x) {
+  if (!hr || !x) return;
+  const months = hmMonths(); if (x.month && !months.includes(x.month)) months.unshift(x.month);
+  const note = String(x.note || "").replace(/\s*\|?\s*[\d.]+ يوم × .*$/, "").trim();
+  const dayKind = x.kind === "absence" || ((x.kind === "deduct" || x.kind === "bonus") && n2(x.days) > 0);
+  const emps = hr.employees.filter(e => e.active || e.id === x.emp_id);
+  openDlg("✏ تعديل حركة موظف", `<div class="form">
+    <div class="full"><label>الموظف</label><select class="fld" id="meEmp">${emps.map(e => `<option value="${e.id}" ${e.id === x.emp_id ? "selected" : ""}>${esc(e.no)} — ${esc(e.name)}</option>`).join("")}</select></div>
+    <div><label>نوع الحركة</label><select class="fld" id="meKind">${hr.kinds.filter(k => k.kind !== "salary" && k.kind !== "pay").map(k => `<option value="${k.kind}" ${k.kind === x.kind ? "selected" : ""}>${esc(k.title)}</option>`).join("")}</select></div>
+    <div><label>على راتب شهر</label><select class="fld" id="meMonth">${months.map(m => `<option ${m === (x.month || ymNow()) ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+    <div><label>المبلغ</label><input class="fld" type="number" step="0.01" min="0" id="meAmt" value="${dayKind ? "" : n2(x.amount)}"></div>
+    <div><label>أو بالأيام</label><input class="fld" type="number" step="0.5" min="0" id="meDays" value="${n2(x.days) || ""}"></div>
+    <div><label>التاريخ</label><input class="fld" type="date" id="meDay" value="${esc(x.day || iso(businessToday()))}"></div>
+    <div><label>طريقة الصرف / الاستلام</label><select class="fld" id="meMethod"><option ${x.method !== "بنك" ? "selected" : ""}>نقدي</option><option ${x.method === "بنك" ? "selected" : ""}>بنك</option></select></div>
+    <div class="full"><label>البيان</label><input class="fld" id="meNote" value="${esc(note)}"></div>
+    <div class="full note">القيمة الحالية: ${esc(x.kind_title)} — ${fmt(x.amount)} ر.س${x.user ? " — سجلها " + esc(x.user) : ""}</div>
+    <div class="full note" id="meHint"></div>
+    <div class="full"><button class="btn green" id="meOk">💾 حفظ التعديل</button></div></div>`);
+  const hint = () => {
+    const k = $("meKind").value, e = empById($("meEmp").value), daily = e ? n2(e.gross) / n2(hr.day_divisor || 30) : 0;
+    const byDays = k === "absence" || k === "deduct" || k === "bonus";
+    $("meDays").disabled = !byDays; $("meAmt").disabled = k === "absence";
+    const dd = n2($("meDays").value);
+    $("meHint").textContent = byDays ? `اليومية ${fmt(daily)} ر.س` + (dd > 0 && (k === "absence" || !n2($("meAmt").value)) ? ` — ${dd} يوم = ${fmt(dd * daily)} ر.س` : "") : "";
+  };
+  ["meKind", "meEmp", "meDays", "meAmt"].forEach(id => $(id).oninput = hint); hint();
+  $("meOk").onclick = async () => {
+    const k = $("meKind").value, byDays = k === "absence" || k === "deduct" || k === "bonus";
+    const payload = { id: x.id, emp_id: Number($("meEmp").value), kind: k, month: $("meMonth").value, amount: k === "absence" ? 0 : Number($("meAmt").value || 0),
+      days: byDays ? Number($("meDays").value || 0) : 0, day: $("meDay").value, method: $("meMethod").value, note: $("meNote").value.trim() };
+    if (!hmCheck(payload)) { toast("اكتب المبلغ أو الأيام"); return; }
+    if (await send({ kind: "hr.move.edit", payload })) $("dlg").close();
+  };
+}
+// تسجيل عدة حركات دفعة واحدة — كل سطر حركة مستقلة (موظف / نوع / شهر / مبلغ أو أيام / تاريخ / صرف / بيان)
 function moveForm(empId) {
   if (!hr) return;
-  const act = hr.employees.filter(e => e.active);
-  const months = [-2, -1, 0, 1, 2].map(i => { const d = businessToday(); d.setDate(1); d.setMonth(d.getMonth() + i); return iso(d).slice(0, 7); });
-  openDlg("📝 حركة موظف", `<div class="form">
-    <div class="full"><label>الموظف</label><select class="fld" id="mfEmp">${act.map(e => `<option value="${e.id}" ${e.id === empId ? "selected" : ""}>${esc(e.no)} — ${esc(e.name)}</option>`).join("")}</select></div>
-    <div><label>نوع الحركة</label><select class="fld" id="mfKind">${hr.kinds.map(k => `<option value="${k.kind}">${esc(k.title)}</option>`).join("")}</select></div>
-    <div><label>على راتب شهر</label><select class="fld" id="mfMonth">${months.map(m => `<option ${m === ymNow() ? "selected" : ""}>${m}</option>`).join("")}</select></div>
-    <div><label>المبلغ</label><input class="fld" type="number" step="0.01" min="0" id="mfAmt"></div>
-    <div><label>أو بالأيام</label><input class="fld" type="number" step="0.5" min="0" id="mfDays"></div>
-    <div><label>التاريخ</label><input class="fld" type="date" id="mfDay" value="${iso(businessToday())}"></div>
-    <div><label>طريقة الصرف / الاستلام</label><select class="fld" id="mfMethod"><option>نقدي</option><option>بنك</option></select></div>
-    <div class="full"><label>البيان</label><input class="fld" id="mfNote"></div>
-    <div class="full note" id="mfHint"></div>
-    <div class="full"><button class="btn green" id="mfOk">💾 حفظ الحركة</button></div></div>`);
-  const hint = () => {
-    const k = $("mfKind").value, e = empById($("mfEmp").value), daily = e ? n2(e.gross) / n2(hr.day_divisor || 30) : 0;
-    const byDays = k === "absence" || k === "deduct" || k === "bonus";
-    $("mfDays").disabled = !byDays; $("mfAmt").disabled = k === "absence";
-    const d = n2($("mfDays").value);
-    $("mfHint").textContent = byDays ? `اليومية ${fmt(daily)} ر.س` + (d > 0 && (k === "absence" || !n2($("mfAmt").value)) ? ` — ${d} يوم = ${fmt(d * daily)} ر.س` : "") : "";
+  const act = hr.employees.filter(e => e.active), months = hmMonths();
+  const kinds = hr.kinds.filter(k => k.kind !== "salary" && k.kind !== "pay");
+  openDlg("📝 حركات الموظفين — تسجيل عدة حركات", `<div class="note" style="margin-top:0">كل سطر حركة مستقلة. اضغط «➕ سطر» لإضافة حركة أخرى (يُنسخ النوع والشهر والتاريخ من السطر السابق)، ثم «💾 حفظ الكل».</div>
+    <div class="scroll" style="max-height:60vh"><table class="mrows"><thead><tr><th style="min-width:170px">الموظف</th><th style="min-width:110px">الحركة</th><th style="min-width:105px">الشهر</th><th style="width:95px">المبلغ</th><th style="width:70px">أيام</th>
+      <th style="width:135px">التاريخ</th><th style="width:80px">الصرف</th><th style="min-width:150px">البيان</th><th></th><th></th></tr></thead><tbody id="mrBody"></tbody></table></div>
+    <div class="actions" style="justify-content:space-between;align-items:center"><span class="note" id="mrSum" style="margin:0"></span>
+      <span><button class="btn" id="mrAdd">➕ سطر</button> <button class="btn" id="mrAdd5">➕ 5 أسطر</button> <button class="btn green" id="mrOk">💾 حفظ الكل</button></span></div>`);
+  $("dlg").classList.add("wide");
+  const empOpts = sel => `<option value="">— اختر —</option>` + act.map(e => `<option value="${e.id}" ${e.id === sel ? "selected" : ""}>${esc(e.no)} — ${esc(e.name)}</option>`).join("");
+  const addRow = (src = {}) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><select class="fld r-emp">${empOpts(src.emp ?? 0)}</select></td>
+      <td><select class="fld r-kind">${kinds.map(k => `<option value="${k.kind}" ${k.kind === src.kind ? "selected" : ""}>${esc(k.title)}</option>`).join("")}</select></td>
+      <td><select class="fld r-month">${months.map(m => `<option ${m === (src.month || ymNow()) ? "selected" : ""}>${m}</option>`).join("")}</select></td>
+      <td><input class="fld r-amt" type="number" step="0.01" min="0"></td><td><input class="fld r-days" type="number" step="0.5" min="0"></td>
+      <td><input class="fld r-day" type="date" value="${src.day || iso(businessToday())}"></td>
+      <td><select class="fld r-method"><option ${src.method !== "بنك" ? "selected" : ""}>نقدي</option><option ${src.method === "بنك" ? "selected" : ""}>بنك</option></select></td>
+      <td><input class="fld r-note" value="${esc(src.note || "")}"></td><td class="calc"></td><td><button class="btn sm red r-del" title="حذف السطر">✕</button></td>`;
+    $("mrBody").appendChild(tr);
+    const q = c => tr.querySelector(c);
+    const upd = () => {
+      const k = q(".r-kind").value, e = empById(q(".r-emp").value), daily = e ? n2(e.gross) / n2(hr.day_divisor || 30) : 0;
+      const byDays = k === "absence" || k === "deduct" || k === "bonus";
+      q(".r-days").disabled = !byDays; q(".r-amt").disabled = k === "absence";
+      const dd = n2(q(".r-days").value);
+      q(".calc").textContent = byDays && dd > 0 && (k === "absence" || !n2(q(".r-amt").value)) ? `= ${fmt(dd * daily)}` : "";
+      sumUp();
+    };
+    tr.querySelectorAll("select,input").forEach(el => el.oninput = upd);
+    q(".r-del").onclick = () => { tr.remove(); if (!$("mrBody").children.length) addRow(); sumUp(); };
+    upd();
+    return tr;
   };
-  ["mfKind", "mfEmp", "mfDays", "mfAmt"].forEach(id => $(id).oninput = hint);
-  hint();
-  $("mfOk").onclick = async () => {
-    const payload = { emp_id: Number($("mfEmp").value), kind: $("mfKind").value, month: $("mfMonth").value, amount: Number($("mfAmt").value || 0), days: Number($("mfDays").value || 0),
-      day: $("mfDay").value, method: $("mfMethod").value, note: $("mfNote").value.trim() };
-    if (payload.kind === "absence" ? !(payload.days > 0) : !(payload.amount > 0 || ((payload.kind === "deduct" || payload.kind === "bonus") && payload.days > 0))) { toast("اكتب المبلغ أو الأيام"); return; }
-    if (await send({ kind: "hr.move.add", payload })) $("dlg").close();
+  const readRow = tr => {
+    const q = c => tr.querySelector(c), k = q(".r-kind").value, byDays = k === "absence" || k === "deduct" || k === "bonus";
+    return { emp_id: Number(q(".r-emp").value || 0), kind: k, month: q(".r-month").value, amount: k === "absence" ? 0 : Number(q(".r-amt").value || 0),
+      days: byDays ? Number(q(".r-days").value || 0) : 0, day: q(".r-day").value, method: q(".r-method").value, note: q(".r-note").value.trim() };
+  };
+  const isBlank = p => !p.emp_id && !p.amount && !p.days && !p.note;
+  function sumUp() {
+    const rs = [...$("mrBody").children].map(readRow).filter(p => !isBlank(p));
+    const tot = rs.reduce((a, p) => a + (p.kind === "absence" || (!p.amount && p.days) ? 0 : p.amount), 0);
+    $("mrSum").textContent = `${rs.length} حركة${tot ? " — مجموع المبالغ " + fmt(tot) + " ر.س" : ""}`;
+  }
+  const copyLast = () => { const l = $("mrBody").lastElementChild; if (!l) return {}; const p = readRow(l); return { kind: p.kind, month: p.month, day: p.day, method: p.method }; };
+  addRow({ emp: empId || 0 });
+  $("mrAdd").onclick = () => addRow(copyLast()).querySelector(".r-emp").focus();
+  $("mrAdd5").onclick = () => { for (let i = 0; i < 5; i++) addRow(copyLast()); };
+  $("mrOk").onclick = async () => {
+    const trs = [...$("mrBody").children], list = [];
+    trs.forEach(tr => tr.style.outline = "");
+    for (const tr of trs) {
+      const p = readRow(tr);
+      if (isBlank(p)) continue;
+      if (!p.emp_id || !hmCheck(p)) { tr.style.outline = "2px solid var(--red)"; tr.scrollIntoView({ block: "center" }); toast(!p.emp_id ? "اختر الموظف في السطر المحدد بالأحمر" : "اكتب المبلغ أو الأيام في السطر المحدد بالأحمر"); return; }
+      list.push({ kind: "hr.move.add", payload: p });
+    }
+    if (!list.length) { toast("لا توجد حركات للحفظ"); return; }
+    if (list.length > 1 && !confirm(`حفظ ${list.length} حركة؟`)) return;
+    if (await send(list)) $("dlg").close();
   };
 }
 async function loadHrMoves() {
@@ -3885,11 +4098,24 @@ async function loadHrMoves() {
   $("tblHm").innerHTML = m.length ? `<table><tr><th>التاريخ</th><th>الموظف</th><th>الحركة</th><th>المبلغ</th><th class="hm">أيام</th><th class="hm">الصرف</th><th>البيان</th><th class="hm">بواسطة</th><th></th></tr>` +
     m.map(x => `<tr><td class="n">${esc(x.day)}</td><td>${esc(x.name)}</td><td>${esc(x.kind_title)}</td><td class="n">${fmt(x.amount)}</td><td class="n hm">${n2(x.days) || ""}</td>
       <td class="hm">${esc(x.method)}</td><td class="wrap">${esc(x.note)}${x.details ? `<div class="note" style="margin:0">${esc(x.details)}</div>` : ""}</td><td class="hm">${esc(x.user)}</td>
-      <td>${x.kind === "salary" || x.kind === "pay" ? "" : `<button class="btn sm red" data-del="${x.id}">🗑</button>`}</td></tr>`).join("") + "</table>"
+      <td style="white-space:nowrap">${x.kind === "salary" || x.kind === "pay" ? "" : `${canAct("act.hr") ? `<button class="btn sm ghost" data-edit="${x.id}" title="تعديل">✏</button> ` : ""}<button class="btn sm red" data-del="${x.id}">🗑</button>`}</td></tr>`).join("") + "</table>"
     : '<div class="empty">لا توجد حركات</div>';
   $("tblHm").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (confirm("حذف الحركة؟")) await send({ kind: "hr.move.delete", payload: { id: Number(b.dataset.del) } }); });
+  $("tblHm").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => moveEditForm(m.find(x => x.id === Number(b.dataset.edit))));
+  // رسوم: المبالغ حسب نوع الحركة + أعلى الموظفين (بدون الرواتب)
+  const byKind = {}, byEmp = {};
+  m.forEach(x => { byKind[x.kind_title] = (byKind[x.kind_title] || 0) + n2(x.amount); if (x.kind !== "salary" && x.kind !== "pay") byEmp[x.name] = (byEmp[x.name] || 0) + n2(x.amount); });
+  $("hmCharts").classList.toggle("hidden", !m.length);
+  if (m.length) {
+    const kk = Object.keys(byKind), pal = ["#467ca8", "#c88552", "#2f9e6e", "#c0504d", "#8064a2", "#4bacc6", "#9bbb59", "#f79646"];
+    draw("hmChKind", { type: "doughnut", data: { labels: kk, datasets: [{ data: kk.map(k => byKind[k]), backgroundColor: kk.map((_, i) => pal[i % pal.length]) }] } });
+    const ee = Object.entries(byEmp).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    draw("hmChEmp", { type: "bar", data: { labels: ee.map(e => e[0]), datasets: [{ label: "المبلغ", data: ee.map(e => e[1]), backgroundColor: "#467ca8", borderRadius: 6 }] },
+      options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+  }
 }
 $("hmMonth").onchange = loadHrMoves; $("hmEmp").onchange = loadHrMoves; $("hmAdd").onclick = () => moveForm(Number($("hmEmp").value || 0));
+$("hmAdd").textContent = "➕ حركات (عدة أسطر)";
 $("hmCsv").onclick = () => hrMoves && exportCsv(repFromRows("حركات الموظفين", $("hmMonth").value, ["التاريخ", "الموظف", "الحركة", "المبلغ", "أيام", "الصرف", "البيان", "التفاصيل", "بواسطة"],
   hrMoves.moves.map(x => [x.day, x.name, x.kind_title, n2(x.amount), n2(x.days), x.method, x.note, x.details, x.user]), [3, 4]));
 
@@ -5450,6 +5676,14 @@ function brEditDlg(r) {
     <div class="full"><label style="font-weight:600"><input type="checkbox" id="beAllSame" checked> طبّق نفس الصنف والقسم على كل الحركات بنفس البيان «${esc(r.description)}» (ويتذكره النظام)</label></div>
     <div class="full"><button class="btn green" id="beOk">💾 حفظ</button> <button class="btn ghost" id="beDoc">📎 صورة الفاتورة${r.doc_ref && brDocs[r.doc_ref] ? ` (${brDocs[r.doc_ref].length})` : ""}</button> ${brBoss() || (bp("edit") && r.status === "pending") ? '<button class="btn red" id="beDel">🗑 حذف</button>' : ""}</div></div>
     <p class="note">أُضيفت بواسطة ${esc(r.created_name || r.created_by || "—")}${r.source === "excel" ? " (استيراد إكسيل)" : ""}${r.reviewed_by ? " • راجعها " + esc(r.reviewed_by) : ""}</p>`);
+  if (full) {
+    // التعديل: النوع يتبع القسم، والتأثير يتبع النوع (المدير يستطيع تغييره، وفرق الخزينة يُختار يدوياً)
+    const syncDir = () => { const k = $("beKind").value; if (k !== "adjust" && k !== "opening") $("beDir").value = String(brDefDir(k)); $("beDir").disabled = !(brBoss() || k === "adjust"); };
+    $("beKind").onchange = syncDir;
+    const follow = () => { const k = brKindOfCat($("beItem").value, $("beCat").value); if (k && k !== $("beKind").value) { $("beKind").value = k; syncDir(); } };
+    ["beItem", "beCat"].forEach(id => { $(id).addEventListener("change", follow); $(id).addEventListener("input", follow); });
+    $("beDir").disabled = !(brBoss() || r.kind === "adjust");
+  }
   $("beOk").onclick = async () => {
     const upd = { item: $("beItem").value.trim(), category: $("beCat").value.trim() || "غير مصنف" };
     if (full) Object.assign(upd, { entry_date: $("beDate").value, kind: $("beKind").value, description: $("beDesc").value.trim(), amount: Number($("beAmount").value) || 0, note: $("beNote").value.trim() || null, invoice_no: $("beInv").value.trim() || null, dir: Number($("beDir").value) });
@@ -5882,7 +6116,7 @@ function kindAct(k) {
   if (["customer.upsert", "customer.delete", "customer.points"].includes(k)) return "act.customers";
   if (k === "expense.add") return "act.expense";
   if (["acc.post", "account.upsert", "account.delete", "journal.save", "journal.delete", "voucher.save"].includes(k)) return "act.acc";
-  if (["hr.emp.upsert", "hr.move.add", "hr.move.delete", "hr.pay.edit", "hr.payroll.unapprove", "hr.stop.save", "hr.stop.delete", "hr.stop.return"].includes(k)) return "act.hr";
+  if (["hr.emp.upsert", "hr.move.add", "hr.move.edit", "hr.move.delete", "hr.pay.edit", "hr.payroll.unapprove", "hr.stop.save", "hr.stop.delete", "hr.stop.return"].includes(k)) return "act.hr";
   if (["social.hashtags", "social.link", "social.post.add", "social.post.delete"].includes(k)) return "act.social";
   if (["order.payment", "order.track"].includes(k)) return "act.orders";
   if (["online.accept", "online.reject"].includes(k)) return "act.online";
@@ -6240,6 +6474,18 @@ const purchaseDocKey = (supplierId, invoiceNo, date) => `${Number(supplierId) ||
 // =====================================================================
 //  دفتر المطعم: تسجيل عدة حركات مرة واحدة + مرفق الفاتورة
 // =====================================================================
+// نوع الحركة من القسم/الصنف: قسم معروف ← نوعه المحفوظ، «مبيعات/إيراد/وارد» ← مبيعات (زيادة)، «إيداع» ← إيداع، «عجز/فرق/تسوية» ← فرق خزينة
+function brKindOfCat(item, cat) {
+  const c = String(cat || "").trim(), it = String(item || "").trim();
+  const hit = brCats.find(x => x.name === c);
+  if (hit && hit.kind && BR_KIND[hit.kind] && hit.kind !== "opening") return hit.kind;
+  const t = c + " " + it;
+  if (!t.trim()) return null;
+  if (/مبيعات|مبيعا|إيراد|ايراد|وارد|دخل/.test(t)) return "income";
+  if (/إيداع|ايداع/.test(t)) return brIsBank() ? "deposit" : "deposit";
+  if (/فرق خزين|عجز|تسوية|زيادة خزين/.test(t)) return "adjust";
+  return c && c !== "غير مصنف" ? "expense" : null;
+}
 function brLineAdd(focus) {
   const tr = document.createElement("tr");
   tr._files = [];
@@ -6264,7 +6510,13 @@ function brLineAdd(focus) {
     paintDir();
   };
   const paintDir = () => { f("e").classList.toggle("up", f("e").value === "1"); f("e").classList.toggle("down", f("e").value === "-1"); f("e").classList.toggle("need", f("e").value === ""); };
-  f("k").onchange = () => { delete f("e").dataset.touched; setDir(); brLinesTot(); };
+  f("k").onchange = () => { f("k").dataset.touched = "1"; delete f("e").dataset.touched; setDir(); brLinesTot(); };
+  // عند اختيار الصنف أو القسم (أو تعبئتهما تلقائياً من البيان) يتغير النوع والتأثير معه — ما لم يغيّر المستخدم النوع يدوياً
+  const followCat = () => {
+    if (f("k").dataset.touched) return;
+    const k = brKindOfCat(f("i").value, f("c").value) || $("brKind").value;
+    if (k && k !== f("k").value && BR_KIND[k]) { f("k").value = k; delete f("e").dataset.touched; setDir(); brLinesTot(); }
+  };
   f("e").onchange = () => { f("e").dataset.touched = "1"; paintDir(); brLinesTot(); };
   setDir();
   const fileIn = tr.querySelector(".br-clip input"), clip = tr.querySelector(".br-clip"), unclip = tr.querySelector(".br-unclip");
@@ -6287,9 +6539,10 @@ function brLineAdd(focus) {
     if (!f("i").dataset.touched) f("i").value = has ? c.item : "";
     if (!f("c").dataset.touched) f("c").value = has ? c.category : "";
     if (has && c.kind && c.kind !== "expense" && f("k").value === "expense") { f("k").value = c.kind; setDir(); }
+    followCat();
   };
   brSpellBind(f("d"), () => f("d").oninput());
-  ["i", "c"].forEach(n => f(n).oninput = () => f(n).dataset.touched = f(n).value ? "1" : "");
+  ["i", "c"].forEach(n => { f(n).oninput = () => { f(n).dataset.touched = f(n).value ? "1" : ""; followCat(); }; f(n).onchange = followCat; });
   f("a").oninput = brLinesTot;
   const next = e => { if (e.key === "Enter") { e.preventDefault(); const rows = [...$("brLines").children]; if (rows[rows.length - 1] === tr) brLineAdd(true); else rows[rows.indexOf(tr) + 1].querySelector("[data-f=d]").focus(); } };
   f("a").onkeydown = next; f("o").onkeydown = next; f("n").onkeydown = next;
