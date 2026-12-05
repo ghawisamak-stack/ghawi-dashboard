@@ -452,7 +452,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="cus" data-v="customers">👥 <span>العملاء</span></button>
     <button data-g="hr" data-v="hr">👔 <span>الموظفين والرواتب</span></button>
     <button data-g="social" data-v="social">🎯 <span>المنصات</span></button>
-    <button data-g="ext" data-v="wa">🛍 <span>طلبات خارجية</span><i class="gbadge hidden"></i></button>
+    <button data-g="ext" data-v="stores">🛍 <span>طلبات خارجية</span><i class="gbadge hidden"></i></button>
     <button data-g="branch" data-v="branch">🏪 <span>دفتر المطعم</span></button>
     <button data-g="bank" data-v="bank">🏦 <span>دفتر البنك</span></button>
     <button data-g="admin" data-v="admin">🛡 <span>الإدارة</span></button>
@@ -472,6 +472,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="menu" data-v="rep_menu">📑 تقارير</button>
     <button data-g="acc" data-v="acc">📒 الحسابات</button>
     <button data-g="acc" data-v="expense">💸 المصروف</button>
+    <button data-g="acc" data-v="jarch">🗄 أرشيف القيود</button>
     <button data-g="acc" data-v="rep_acc">📑 تقارير</button>
     <button data-g="sup" data-v="suppliers">🚚 الموردون والمشتريات</button>
     <button data-g="sup" data-v="rep_sup">📑 تقارير</button>
@@ -480,6 +481,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="cus" data-v="rep_cus">📑 تقارير</button>
     <button data-g="hr" data-v="hr">👔 الموظفين والرواتب</button>
     <button data-g="hr" data-v="rep_hr">📑 تقارير</button>
+    <button data-g="ext" data-v="stores">🛵 المتاجر الإلكترونية</button>
     <button data-g="ext" data-v="wa">📲 طلبات واتساب</button>
     <button data-g="ext" data-v="zid">🛒 متجر زد <span class="badge hidden" id="zidBadge"></span></button>
     <button data-g="branch" data-v="branch">📒 الحركات والتسجيل</button>
@@ -839,6 +841,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
         <select class="fld" id="brFCat"><option value="">كل الأقسام</option></select>
         <select class="fld" id="brFItem"><option value="">كل الأصناف</option></select>
         <select class="fld" id="brFStatus"><option value="">كل الحالات</option><option value="pending">⏳ بانتظار المراجعة</option><option value="approved">✔ معتمد</option><option value="rejected">✖ مرفوض</option></select>
+        <select class="fld" id="brFDoc" title="المرفقات"><option value="">📎 الكل</option><option value="yes">📎 لها مرفق</option><option value="no">🚫 بدون مرفق</option><option value="noexp">🚫 مصروفات بدون مرفق</option></select>
       </div>
       <div class="toolbar hidden" id="brBulk">
         <span class="tag" id="brSelCount"></span>
@@ -897,6 +900,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
         <select class="fld" id="brfKind"><option value="">كل الأنواع</option></select>
         <select class="fld" id="brfDir"><option value="">زيادة ونقص</option><option value="up">➕ الزيادة فقط</option><option value="down">➖ النقص فقط</option></select>
         <select class="fld" id="brfStatus"><option value="">كل الحالات</option><option value="approved">✔ معتمد</option><option value="pending">⏳ بانتظار المراجعة</option><option value="rejected">✖ مرفوض</option></select>
+        <select class="fld" id="brfDoc" title="المرفقات"><option value="">📎 الكل</option><option value="yes">📎 لها مرفق</option><option value="no">🚫 بدون مرفق</option><option value="noexp">🚫 مصروفات بدون مرفق</option></select>
         <input type="number" class="fld brf-n" id="brfMin" placeholder="مبلغ من" step="any"><input type="number" class="fld brf-n" id="brfMax" placeholder="إلى" step="any">
         <select class="fld" id="brfGroup"><option value="">بدون تجميع</option><option value="day">تجميع حسب اليوم</option><option value="month">حسب الشهر</option><option value="item">حسب الصنف</option><option value="category">حسب القسم</option><option value="kind">حسب النوع</option><option value="desc">حسب البيان</option></select>
         <select class="fld" id="brfSort"><option value="desc">الأحدث أولاً</option><option value="asc">الأقدم أولاً</option><option value="amount">الأكبر مبلغاً</option></select>
@@ -1037,6 +1041,40 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   </main></section>
 
   <!-- ================= متجر زد ================= -->
+  <section class="view" id="v-stores"><main>
+    <div class="card">
+      <h2>🛵 المتاجر الإلكترونية وشركات التوصيل <span class="tag" id="stInfo"></span></h2>
+      <div class="toolbar">
+        <button class="chip" data-stp="m0">هذا الشهر</button><button class="chip" data-stp="m1">الشهر الماضي</button><button class="chip" data-stp="d30">آخر 30 يوم</button><button class="chip" data-stp="d90">آخر 90 يوم</button>
+        <label>من <input type="date" class="fld" id="stFrom"></label><label>إلى <input type="date" class="fld" id="stTo"></label>
+        <button class="btn" id="stGo">▶ عرض</button>
+        <button class="btn ghost" id="stSet">⚙ عمولات المتاجر</button>
+      </div>
+      <p class="note">من فواتير برنامج Apex (القناة = شركة التوصيل في الفاتورة). «سعر المطعم» = متوسط سعر بيع الصنف نفسه في المحلي / السفري / الطاولات / التوصيل خلال الفترة نفسها.</p>
+      <div class="kpis" id="stKpis"></div>
+    </div>
+    <div id="stBody"></div>
+  </main></section>
+
+  <section class="view" id="v-jarch"><main>
+    <div class="card">
+      <h2>🗄 أرشيف القيود اليومية <span class="tag" id="jaInfo"></span></h2>
+      <div class="toolbar">
+        <label>من <input type="date" class="fld" id="jaFrom"></label><label>إلى <input type="date" class="fld" id="jaTo"></label>
+        <input type="search" class="fld" id="jaQ" placeholder="🔍 رقم القيد / البيان / الحساب">
+        <select class="fld" id="jaSrc"><option value="">كل المصادر</option><option value="manual">✍ مسجل في الموقع</option><option value="apex">🏪 من Apex</option></select>
+        <select class="fld" id="jaDoc"><option value="">📎 الكل</option><option value="yes">📎 لها مرفق</option><option value="no">🚫 بدون مرفق</option></select>
+        <button class="btn" id="jaGo">▶ عرض</button>
+        <button class="btn green" id="jaAdd">➕ قيد جديد</button>
+        <button class="btn sm ghost" id="jaCsv">📤 Excel</button><button class="btn sm ghost" id="jaPrint">🖨 طباعة</button>
+      </div>
+      <div class="kpis" id="jaKpis"></div>
+      <div class="hpane-tabs toolbar" id="jaTabs"><button class="chip on" data-jt="list">📋 القيود</button><button class="chip" data-jt="acc">📊 حسب الحساب</button><button class="chip" data-jt="month">📅 حسب الشهر</button><button class="chip" data-jt="nodoc">🚫 قيود بلا مرفقات</button></div>
+      <div class="scroll" style="max-height:none" id="jaList"></div>
+      <p class="note">احفظ هنا كل قيد يومي أُنشئ في Apex مع ملف PDF الخاص به فلا يضيع. القيود التي يقرأها جسر Apex تظهر بعلامة 🏪 (يتطلب تحديث الجسر)، وتستطيع إرفاق ملفاتها هنا أيضاً.</p>
+    </div>
+  </main></section>
+
   <section class="view" id="v-wa"><main>
     <div class="card">
       <h2>📲 طلبات كتالوج واتساب</h2>
@@ -1294,6 +1332,295 @@ const fmt = n => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits:
 const fmtQ = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let period = "today", charts = {}, refreshTimer = null;
+
+
+// =====================================================================
+//  🛵 المتاجر الإلكترونية: مبيعات كل متجر، أسعاره مقابل المطعم، والربحية بعد العمولة
+// =====================================================================
+let stData = null, stCfg = {}, stPer = "m0", stStore = "";
+const stDirect = ch => /^(محلي|سفري|محلي \/ سفري|طاولات|توصيل)$/.test(String(ch || "").trim());
+function stRange(p) {
+  const t = businessToday(), d = new Date(t);
+  if (p === "m0") { d.setDate(1); return [iso(d), iso(t)]; }
+  if (p === "m1") { const a = new Date(t.getFullYear(), t.getMonth() - 1, 1), b = new Date(t.getFullYear(), t.getMonth(), 0); return [iso(a), iso(b)]; }
+  d.setDate(d.getDate() - (p === "d90" ? 89 : 29)); return [iso(d), iso(t)];
+}
+function stInit() {
+  if (!stInit.done) {
+    stInit.done = true;
+    document.querySelectorAll("[data-stp]").forEach(b => b.onclick = () => { stPer = b.dataset.stp; const [f, t] = stRange(stPer); $("stFrom").value = f; $("stTo").value = t; stLoad(); });
+    $("stGo").onclick = () => { stPer = ""; stLoad(); };
+    $("stSet").onclick = stSettings;
+    const [f, t] = stRange("m0"); $("stFrom").value = f; $("stTo").value = t;
+  }
+  stLoad();
+}
+async function stLoadCfg() {
+  const { data, error } = await sb.from("ext_stores").select("*");
+  stCfg = {}; if (!error) (data || []).forEach(x => stCfg[x.name] = x);
+  return !error;
+}
+async function stLoad() {
+  document.querySelectorAll("[data-stp]").forEach(b => b.classList.toggle("on", b.dataset.stp === stPer));
+  const f = $("stFrom").value, t = $("stTo").value;
+  if (!f || !t || f > t) { toast("حدد الفترة"); return; }
+  if ((new Date(t) - new Date(f)) / 864e5 > 120) { toast("أقصى فترة 120 يوم"); return; }
+  $("stBody").innerHTML = '<div class="card"><div class="wait"><span class="spin"></span>جاري قراءة فواتير Apex…</div></div>';
+  try {
+    await stLoadCfg();
+    const days = [];
+    let a = new Date(f);
+    while (iso(a) <= t) { const b = new Date(a); b.setDate(b.getDate() + 9); const to = iso(b) < t ? iso(b) : t;
+      const { data, error } = await sb.from("apex_daily").select("day,data").gte("day", iso(a)).lte("day", to);
+      if (error) throw error; days.push(...(data || [])); a = new Date(to); a.setDate(a.getDate() + 1); }
+    stData = stBuild(days, f, t);
+  } catch (e) { $("stBody").innerHTML = `<div class="card"><div class="empty" style="color:var(--red)">⚠ ${esc(e.message || e)}</div></div>`; return; }
+  stRender();
+}
+function stBuild(days, f, t) {
+  const ch = {}, items = {}, ref = {}, daily = {};
+  days.forEach(d => (((d.data || {}).inv) || []).forEach(v => {
+    const c = String(v.ch || "محلي / سفري").trim(), C = ch[c] || (ch[c] = { name: c, n: 0, sales: 0, direct: stDirect(c), days: {} });
+    C.n++; C.sales += n2(v.n); C.days[d.day] = (C.days[d.day] || 0) + n2(v.n);
+    (v.l || []).forEach(l => { const nm = l[0], q = n2(l[1]), val = n2(l[2]); if (!nm || q <= 0) return;
+      if (C.direct) { const R = ref[nm] || (ref[nm] = { q: 0, v: 0 }); R.q += q; R.v += val; }
+      const K = c + "|" + nm, I = items[K] || (items[K] = { store: c, name: nm, cat: l[3] || "", q: 0, v: 0 }); I.q += q; I.v += val; });
+  }));
+  Object.values(items).forEach(I => { const R = ref[I.name]; I.price = I.q ? I.v / I.q : 0; I.rest = R && R.q ? R.v / R.q : null;
+    I.diff = I.rest != null ? I.price - I.rest : null; I.pct = I.rest ? (I.price / I.rest - 1) * 100 : null; I.equiv = I.rest != null ? I.q * I.rest : null; });
+  const stores = Object.values(ch).filter(c => !c.direct).sort((a, b) => b.sales - a.sales);
+  const direct = Object.values(ch).filter(c => c.direct);
+  stores.forEach(S => {
+    const its = Object.values(items).filter(i => i.store === S.name);
+    const cmp = its.filter(i => i.equiv != null);
+    S.items = its; S.qty = its.reduce((x, i) => x + i.q, 0);
+    S.cmpSales = cmp.reduce((x, i) => x + i.v, 0); S.cmpEquiv = cmp.reduce((x, i) => x + i.equiv, 0);
+    S.markup = S.cmpEquiv ? (S.cmpSales / S.cmpEquiv - 1) * 100 : null;
+    const cfg = stCfg[S.name] || {}; S.comm = n2(cfg.commission); S.fee = n2(cfg.fixed_fee);
+    S.commAmt = S.sales * S.comm / 100 + S.n * S.fee; S.net = S.sales - S.commAmt;
+    // صافي البيع عبر المتجر مقابل بيع نفس الكميات بسعر المطعم (للأصناف التي لها سعر مقارنة)
+    const share = S.sales ? S.cmpSales / S.sales : 0;
+    S.netCmp = S.cmpSales - S.commAmt * share; S.gain = S.cmpEquiv ? S.netCmp - S.cmpEquiv : null; S.gainPct = S.cmpEquiv ? (S.netCmp / S.cmpEquiv - 1) * 100 : null;
+    S.need = S.comm < 100 ? (1 / (1 - S.comm / 100) - 1) * 100 : null; // الزيادة المطلوبة لتعويض العمولة
+  });
+  return { f, t, stores, direct, items, dirSales: direct.reduce((x, c) => x + c.sales, 0), dirN: direct.reduce((x, c) => x + c.n, 0), dayCount: days.length };
+}
+const stPct = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+function stVerdict(S) {
+  if (!S.comm && !S.fee) return ["⚙ أدخل العمولة", "", "أدخل نسبة عمولة المتجر من «⚙ عمولات المتاجر» لحساب الربحية"];
+  if (S.gain == null) return ["—", "", "لا توجد أصناف مشتركة مع المطعم للمقارنة"];
+  if (S.gainPct >= 3) return ["✔ مربح", "green", `الصافي بعد العمولة أعلى من البيع في المطعم بـ ${S.gainPct.toFixed(1)}% — استمر`];
+  if (S.gainPct >= -3) return ["≈ متعادل", "amber", `أسعار المتجر تغطي العمولة بالكاد (هامش ${S.gainPct.toFixed(1)}%) — رفع الأسعار 3–5% يجعله مربحاً`];
+  return ["✖ خاسر", "red", `الصافي أقل من سعر المطعم بـ ${Math.abs(S.gainPct).toFixed(1)}% — ارفع الأسعار ${Math.max(0, (S.need || 0) - (S.markup || 0)).toFixed(0)}% على الأقل أو أعد التفاوض على العمولة أو أوقف التعامل`];
+}
+function stRender() {
+  const D = stData; if (!D) return;
+  const S = D.stores, tot = S.reduce((x, c) => x + c.sales, 0), all0 = tot + D.dirSales;
+  $("stInfo").textContent = `${D.f} ← ${D.t} • ${D.dayCount} يوم`;
+  if (!S.length) { $("stKpis").innerHTML = ""; $("stBody").innerHTML = '<div class="card"><div class="empty">لا توجد فواتير متاجر في هذه الفترة</div></div>'; return; }
+  const comm = S.reduce((x, c) => x + c.commAmt, 0);
+  $("stKpis").innerHTML = `<div class="kpi main"><div class="l">مبيعات المتاجر</div><div class="v">${fmt(tot)}</div></div>
+    <div class="kpi"><div class="l">حصتها من كل المبيعات</div><div class="v">${all0 ? (tot / all0 * 100).toFixed(1) : 0}%</div></div>
+    <div class="kpi"><div class="l">طلبات المتاجر</div><div class="v">${S.reduce((x, c) => x + c.n, 0)}</div></div>
+    <div class="kpi"><div class="l">العمولات التقديرية</div><div class="v" style="color:var(--red)">${fmt(comm)}</div></div>
+    <div class="kpi"><div class="l">الصافي بعد العمولة</div><div class="v">${fmt(tot - comm)}</div></div>
+    <div class="kpi"><div class="l">مبيعات المطعم المباشرة</div><div class="v">${fmt(D.dirSales)}</div></div>`;
+  const opts = S.map(c => `<option value="${esc(c.name)}" ${c.name === stStore ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  if (!S.some(c => c.name === stStore)) stStore = S[0].name;
+  $("stBody").innerHTML = `
+  <div class="card" style="margin-top:12px"><h2>📊 ملخص المتاجر والقرار المقترح</h2>
+    <div class="scroll"><table><tr><th>المتجر</th><th>الطلبات</th><th>المبيعات</th><th>متوسط الطلب</th><th>الحصة</th><th>متوسط زيادة السعر</th><th>العمولة</th><th>الزيادة المطلوبة</th><th>العمولة التقديرية</th><th>الصافي</th><th>الربح / الخسارة مقابل المطعم</th><th>القرار</th></tr>
+    ${S.map(c => { const [vt, vc, vn] = stVerdict(c); return `<tr><td><b>${esc(c.name)}</b></td><td class="n">${c.n}</td><td class="n">${fmt(c.sales)}</td><td class="n">${fmt(c.n ? c.sales / c.n : 0)}</td><td class="n">${(c.sales / tot * 100).toFixed(1)}%</td>
+      <td class="n" style="color:${c.markup == null ? "inherit" : c.markup >= (c.need || 0) ? "var(--green)" : "var(--red)"}">${stPct(c.markup)}</td><td class="n">${c.comm ? c.comm + "%" : "—"}${c.fee ? " + " + fmt(c.fee) : ""}</td><td class="n">${c.need != null && c.comm ? "+" + c.need.toFixed(1) + "%" : "—"}</td>
+      <td class="n">${fmt(c.commAmt)}</td><td class="n">${fmt(c.net)}</td><td class="n" style="font-weight:700;color:${c.gain == null ? "inherit" : c.gain >= 0 ? "var(--green)" : "var(--red)"}">${c.gain == null ? "—" : fmt(c.gain) + " (" + stPct(c.gainPct) + ")"}</td>
+      <td title="${esc(vn)}"><span class="tag ${vc}">${vt}</span><div class="note" style="margin:2px 0 0;max-width:260px">${esc(vn)}</div></td></tr>`; }).join("")}</table></div>
+    <p class="note">«متوسط زيادة السعر» = كم تزيد أسعار المتجر عن أسعار المطعم لنفس الأصناف • «الزيادة المطلوبة» = أقل زيادة تعوّض العمولة (عمولة 25% تحتاج +33.3%) • الربح/الخسارة = صافي ما يصلك بعد العمولة ناقص قيمة نفس الكميات بسعر المطعم.</p></div>
+  <div class="grid" style="margin-top:12px"><div class="card"><h2>حصة كل متجر من مبيعات المتاجر</h2><div class="chart tall"><canvas id="stChShare"></canvas></div></div>
+    <div class="card"><h2>المبيعات اليومية لكل متجر</h2><div class="chart tall"><canvas id="stChDays"></canvas></div></div></div>
+  <div class="card" style="margin-top:12px"><h2>🔎 تفاصيل متجر: <select class="fld" id="stPick" style="width:auto;display:inline-block">${opts}</select></h2>
+    <div class="toolbar"><input type="search" class="fld" id="stQ" placeholder="🔍 الصنف">
+      <select class="fld" id="stView"><option value="price">💲 مقارنة الأسعار</option><option value="top">🔝 الأعلى مبيعاً</option><option value="low">🔻 الأقل مبيعاً</option><option value="under">⚠ أصناف سعرها لا يغطي العمولة</option><option value="nocmp">❓ أصناف بلا سعر مطعم</option></select>
+      <button class="btn sm ghost" id="stCsv">📤 Excel</button><button class="btn sm ghost" id="stPrint">🖨 طباعة</button></div>
+    <div class="kpis" id="stSKpis"></div>
+    <div class="scroll" style="max-height:620px" id="stItems"></div></div>
+  <div class="card" style="margin-top:12px"><h2>💲 مقارنة الأسعار بين المتاجر</h2><p class="note">سعر كل صنف في كل متجر مقابل المطعم — للأصناف المباعة في أكثر من قناة.</p><div class="scroll" style="max-height:520px" id="stMatrix"></div>
+    <div class="toolbar"><button class="btn sm ghost" id="stMxCsv">📤 Excel</button></div></div>`;
+  const pal = ["#467ca8", "#c88552", "#2f9e6e", "#c0504d", "#8064a2", "#4bacc6", "#9bbb59", "#f79646"];
+  draw("stChShare", { type: "doughnut", data: { labels: S.map(c => c.name), datasets: [{ data: S.map(c => +c.sales.toFixed(2)), backgroundColor: S.map((_, i) => pal[i % pal.length]) }] } });
+  const dd = []; { const a = new Date(D.f); while (iso(a) <= D.t) { dd.push(iso(a)); a.setDate(a.getDate() + 1); } }
+  draw("stChDays", { type: "line", data: { labels: dd.map(x => x.slice(5)), datasets: S.slice(0, 6).map((c, i) => ({ label: c.name, data: dd.map(x => +(c.days[x] || 0).toFixed(2)), borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length], tension: .3, pointRadius: 2 })) } });
+  $("stPick").onchange = () => { stStore = $("stPick").value; stItems(); };
+  $("stQ").oninput = stItems; $("stView").onchange = stItems;
+  $("stCsv").onclick = () => exportCsv(stItemsReport()); $("stPrint").onclick = () => printReport(stItemsReport());
+  $("stMxCsv").onclick = () => exportCsv(stMatrixReport());
+  stItems(); stMatrix();
+}
+function stItemList() {
+  const S = stData.stores.find(c => c.name === stStore); if (!S) return { S: null, L: [] };
+  const q = $("stQ").value.trim(), v = $("stView").value, need = S.need || 0;
+  let L = S.items.filter(i => !q || i.name.includes(q));
+  if (v === "price") L.sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
+  if (v === "top") L.sort((a, b) => b.q - a.q).splice(30);
+  if (v === "low") L.sort((a, b) => a.q - b.q).splice(30);
+  if (v === "under") L = L.filter(i => i.pct != null && i.pct < need).sort((a, b) => a.pct - b.pct);
+  if (v === "nocmp") L = L.filter(i => i.rest == null).sort((a, b) => b.v - a.v);
+  return { S, L };
+}
+function stItems() {
+  const { S, L } = stItemList(); if (!S) return;
+  const [vt, vc, vn] = stVerdict(S), need = S.need || 0;
+  $("stSKpis").innerHTML = `<div class="kpi main"><div class="l">${esc(S.name)}</div><div class="v">${fmt(S.sales)}</div></div><div class="kpi"><div class="l">الطلبات</div><div class="v">${S.n}</div></div>
+    <div class="kpi"><div class="l">الأصناف</div><div class="v">${S.items.length}</div></div><div class="kpi"><div class="l">متوسط زيادة السعر</div><div class="v">${stPct(S.markup)}</div></div>
+    <div class="kpi"><div class="l">العمولة التقديرية</div><div class="v">${fmt(S.commAmt)}</div></div><div class="kpi"><div class="l">القرار</div><div class="v"><span class="tag ${vc}">${vt}</span></div></div>`;
+  $("stItems").innerHTML = L.length ? `<table><tr><th>الصنف</th><th class="hm">المجموعة</th><th>الكمية</th><th>المبيعات</th><th>سعر المتجر</th><th>سعر المطعم</th><th>الفرق</th><th>نسبة الزيادة</th><th>بعد العمولة</th><th>الحالة</th></tr>` +
+    L.map(i => { const after = i.price * (1 - S.comm / 100), ok = i.rest == null ? null : after >= i.rest;
+      return `<tr><td><b>${esc(i.name)}</b></td><td class="hm">${esc(i.cat)}</td><td class="n">${+i.q.toFixed(2)}</td><td class="n">${fmt(i.v)}</td><td class="n">${fmt(i.price)}</td><td class="n">${i.rest == null ? "—" : fmt(i.rest)}</td>
+      <td class="n">${i.diff == null ? "—" : fmt(i.diff)}</td><td class="n" style="color:${i.pct == null ? "inherit" : i.pct >= need ? "var(--green)" : "var(--red)"}">${stPct(i.pct)}</td><td class="n">${S.comm ? fmt(after) : "—"}</td>
+      <td>${ok == null || !S.comm ? "" : ok ? '<span class="tag green">يغطي العمولة</span>' : `<span class="tag red">ارفع إلى ${fmt(Math.ceil(i.rest * (1 + need / 100)))}</span>`}</td></tr>`; }).join("") + "</table>"
+    : '<div class="empty">لا توجد أصناف</div>';
+}
+function stItemsReport() {
+  const { S, L } = stItemList();
+  return repFromRows("المتاجر الإلكترونية — " + S.name, `${stData.f} ← ${stData.t} • ${$("stView").selectedOptions[0].textContent}`, ["الصنف", "المجموعة", "الكمية", "المبيعات", "سعر المتجر", "سعر المطعم", "الفرق", "نسبة الزيادة %", "بعد العمولة"],
+    L.map(i => [i.name, i.cat, +i.q.toFixed(2), +i.v.toFixed(2), +i.price.toFixed(2), i.rest == null ? "" : +i.rest.toFixed(2), i.diff == null ? "" : +i.diff.toFixed(2), i.pct == null ? "" : +i.pct.toFixed(1), S.comm ? +(i.price * (1 - S.comm / 100)).toFixed(2) : ""]), [2, 3, 4, 5, 6, 7, 8]);
+}
+function stMatrixData() {
+  const S = stData.stores, names = {};
+  Object.values(stData.items).forEach(i => { if (!stDirect(i.store) && i.rest != null) (names[i.name] = names[i.name] || {})[i.store] = i; });
+  const rows = Object.entries(names).map(([nm, m]) => { const any = Object.values(m)[0]; return { nm, rest: any.rest, m, q: Object.values(m).reduce((x, i) => x + i.q, 0) }; }).sort((a, b) => b.q - a.q);
+  return { S, rows };
+}
+function stMatrix() {
+  const { S, rows } = stMatrixData();
+  $("stMatrix").innerHTML = rows.length ? `<table><tr><th>الصنف</th><th>سعر المطعم</th>${S.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr>` + rows.slice(0, 150).map(r => `<tr><td><b>${esc(r.nm)}</b></td><td class="n">${fmt(r.rest)}</td>${S.map(c => { const i = r.m[c.name];
+      return i ? `<td class="n">${fmt(i.price)}<div class="note" style="margin:0;color:${i.pct >= (c.need || 0) ? "var(--green)" : "var(--red)"}">${stPct(i.pct)}</div></td>` : '<td class="n">—</td>'; }).join("")}</tr>`).join("") + "</table>" : '<div class="empty">لا توجد أصناف مشتركة</div>';
+}
+function stMatrixReport() {
+  const { S, rows } = stMatrixData();
+  return repFromRows("مقارنة الأسعار بين المتاجر والمطعم", `${stData.f} ← ${stData.t}`, ["الصنف", "سعر المطعم", ...S.flatMap(c => [c.name, c.name + " %"])],
+    rows.map(r => [r.nm, +r.rest.toFixed(2), ...S.flatMap(c => { const i = r.m[c.name]; return i ? [+i.price.toFixed(2), +i.pct.toFixed(1)] : ["", ""]; })]), S.flatMap((_, k) => [2 + k * 2, 3 + k * 2]).concat([1]));
+}
+async function stSettings() {
+  const ok = await stLoadCfg();
+  if (!ok) { toast("⚠ شغّل ملف SQL رقم 25 في Supabase أولاً", 6000); return; }
+  const names = [...new Set([...(stData ? stData.stores.map(c => c.name) : []), ...Object.keys(stCfg)])];
+  if (!names.length) { toast("اعرض فترة فيها مبيعات متاجر أولاً"); return; }
+  openDlg("⚙ عمولات المتاجر", `<p class="note" style="margin-top:0">اكتب نسبة عمولة كل متجر (ورسوم ثابتة على الطلب إن وجدت) كما في العقد — تُستخدم لحساب الربحية والقرار المقترح.</p>
+    <table class="mrows"><tr><th>المتجر</th><th style="width:110px">العمولة %</th><th style="width:120px">رسوم / طلب</th><th>ملاحظة</th></tr>
+    ${names.map((n, i) => { const c = stCfg[n] || {}; return `<tr data-sn="${esc(n)}"><td><b>${esc(n)}</b></td><td><input class="fld s-c" type="number" step="0.1" min="0" max="90" value="${c.commission ?? ""}"></td><td><input class="fld s-f" type="number" step="0.01" min="0" value="${c.fixed_fee ?? ""}"></td><td><input class="fld s-n" value="${esc(c.note || "")}"></td></tr>`; }).join("")}</table>
+    <div class="actions"><button class="btn green" id="ssOk">💾 حفظ</button></div>`);
+  $("ssOk").onclick = async () => {
+    const rows = [...document.querySelectorAll("[data-sn]")].map(tr => ({ name: tr.dataset.sn, commission: Number(tr.querySelector(".s-c").value || 0), fixed_fee: Number(tr.querySelector(".s-f").value || 0), note: tr.querySelector(".s-n").value.trim(), updated_by: (myEmail || "").toLowerCase(), updated_at: new Date().toISOString() }));
+    const { error } = await sb.from("ext_stores").upsert(rows, { onConflict: "name" });
+    if (error) { toast("⚠ " + error.message, 6000); return; }
+    $("dlg").close(); toast("✔ حُفظت العمولات"); await stLoadCfg(); if (stData) { const days = null; stLoad(); }
+  };
+}
+
+// =====================================================================
+//  🗄 أرشيف القيود اليومية (مع مرفقات PDF) — مسجل في الموقع أو مقروء من Apex
+// =====================================================================
+let jaRows = [], jaDocs = {}, jaTab = "list";
+function jaInit() {
+  if (!jaInit.done) {
+    jaInit.done = true;
+    const t = businessToday(), f = new Date(t); f.setDate(1);
+    $("jaFrom").value = iso(f); $("jaTo").value = iso(t);
+    $("jaGo").onclick = jaLoad; $("jaAdd").onclick = () => jaForm(null);
+    ["jaQ", "jaSrc", "jaDoc"].forEach(id => $(id).oninput = jaRender);
+    document.querySelectorAll("[data-jt]").forEach(b => b.onclick = () => { jaTab = b.dataset.jt; document.querySelectorAll("[data-jt]").forEach(x => x.classList.toggle("on", x === b)); jaRender(); });
+    $("jaCsv").onclick = () => exportCsv(jaReport()); $("jaPrint").onclick = () => printReport(jaReport());
+  }
+  jaLoad();
+}
+async function jaLoad() {
+  $("jaList").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>';
+  try {
+    jaRows = await all(() => sb.from("journal_archive").select("*").gte("entry_date", $("jaFrom").value).lte("entry_date", $("jaTo").value).order("entry_date", { ascending: false }).order("id", { ascending: false }));
+    jaDocs = await docMap("journal", jaRows.map(r => String(r.id))).catch(() => ({}));
+  } catch (e) { $("jaList").innerHTML = `<div class="empty" style="color:var(--red)">⚠ ${esc(/journal_archive/.test(e.message || "") ? "شغّل ملف SQL رقم 25 في Supabase أولاً" : (e.message || e))}</div>`; return; }
+  jaRender();
+}
+const jaLines = r => Array.isArray(r.lines) ? r.lines : [];
+const jaHas = r => !!(jaDocs[String(r.id)] || []).length;
+function jaFiltered() {
+  const q = $("jaQ").value.trim(), src = $("jaSrc").value, dc = $("jaDoc").value;
+  return jaRows.filter(r => (!src || r.source === src) && (!dc || (dc === "yes" ? jaHas(r) : !jaHas(r)))
+    && (!q || [r.entry_no, r.description, r.tags, ...jaLines(r).map(l => (l.account || "") + " " + (l.account_name || "") + " " + (l.note || ""))].join(" ").includes(q)));
+}
+function jaRender() {
+  const L = jaFiltered(), tot = L.reduce((x, r) => x + n2(r.amount), 0), nod = L.filter(r => !jaHas(r)).length;
+  $("jaInfo").textContent = `${L.length} قيد`;
+  $("jaKpis").innerHTML = `<div class="kpi main"><div class="l">عدد القيود</div><div class="v">${L.length}</div></div><div class="kpi"><div class="l">إجمالي القيود</div><div class="v">${fmt(tot)}</div></div>
+    <div class="kpi"><div class="l">من Apex</div><div class="v">${L.filter(r => r.source === "apex").length}</div></div><div class="kpi"><div class="l">لها مرفقات</div><div class="v" style="color:var(--green)">${L.length - nod}</div></div>
+    <div class="kpi"><div class="l">بلا مرفقات</div><div class="v" style="color:${nod ? "var(--red)" : "inherit"}">${nod}</div></div>`;
+  const R = jaTabRows(L);
+  $("jaList").innerHTML = jaTab === "list" || jaTab === "nodoc" ? (R.rows.length ? `<table><tr><th>التاريخ</th><th>رقم القيد</th><th>البيان</th><th>الحسابات</th><th>المبلغ</th><th>المصدر</th><th>📎</th><th></th></tr>` +
+    (jaTab === "nodoc" ? L.filter(r => !jaHas(r)) : L).map(r => `<tr><td class="n">${esc(r.entry_date)}</td><td class="n"><b>${esc(r.entry_no || "")}</b></td><td class="wrap">${esc(r.description || "")}${r.tags ? `<br><small class="note">${esc(r.tags)}</small>` : ""}</td>
+      <td class="wrap" style="font-size:.85rem">${jaLines(r).slice(0, 4).map(l => `${n2(l.debit) ? "مدين" : "دائن"}: ${esc(l.account_name || l.account || "")} ${fmt(n2(l.debit) || n2(l.credit))}`).join("<br>")}${jaLines(r).length > 4 ? "<br>…" : ""}</td>
+      <td class="n">${fmt(r.amount)}</td><td>${r.source === "apex" ? '<span class="tag">🏪 Apex</span>' : '<span class="tag green">✍ الموقع</span>'}</td>
+      <td><button class="btn sm ${jaHas(r) ? "" : "ghost"}" data-jd="${r.id}">📎${jaHas(r) ? jaDocs[String(r.id)].length : "+"}</button></td>
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-je="${r.id}">✎</button>${isOwner() || canAct("act.acc") ? ` <button class="btn sm red" data-jx="${r.id}">🗑</button>` : ""}</td></tr>`).join("") + "</table>" : '<div class="empty">لا توجد قيود</div>')
+    : (R.rows.length ? `<table><tr>${R.cols.map((c, i) => `<th${R.num.includes(i) ? ' class="n"' : ""}>${c}</th>`).join("")}</tr>` + R.rows.map(x => `<tr>${x.map((v, i) => `<td${R.num.includes(i) ? ' class="n"' : ""}>${R.num.includes(i) && typeof v === "number" ? fmt(v) : esc(v)}</td>`).join("")}</tr>`).join("") + "</table>" : '<div class="empty">لا توجد بيانات</div>');
+  $("jaList").querySelectorAll("[data-jd]").forEach(b => b.onclick = () => { const r = jaRows.find(x => x.id === Number(b.dataset.jd)); docViewer("journal", String(r.id), `قيد ${r.entry_no || ""} — ${r.entry_date}`, { onChange: jaLoad }); });
+  $("jaList").querySelectorAll("[data-je]").forEach(b => b.onclick = () => jaForm(jaRows.find(x => x.id === Number(b.dataset.je))));
+  $("jaList").querySelectorAll("[data-jx]").forEach(b => b.onclick = async () => {
+    if (!confirm("حذف القيد من الأرشيف؟ (لا يؤثر على Apex)")) return;
+    const { error } = await sb.from("journal_archive").delete().eq("id", Number(b.dataset.jx));
+    if (error) toast("⚠ " + error.message); else jaLoad();
+  });
+}
+function jaTabRows(L) {
+  if (jaTab === "acc") {
+    const m = {}; L.forEach(r => jaLines(r).forEach(l => { const k = (l.account ? l.account + " — " : "") + (l.account_name || "بدون اسم"); const x = m[k] || (m[k] = [k, 0, 0, 0]); x[1] += n2(l.debit); x[2] += n2(l.credit); x[3]++; }));
+    return { cols: ["الحساب", "مدين", "دائن", "الرصيد", "عدد الأسطر"], num: [1, 2, 3, 4], rows: Object.values(m).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2])).map(x => [x[0], +x[1].toFixed(2), +x[2].toFixed(2), +(x[1] - x[2]).toFixed(2), x[3]]) };
+  }
+  if (jaTab === "month") {
+    const m = {}; L.forEach(r => { const k = String(r.entry_date).slice(0, 7), x = m[k] || (m[k] = [k, 0, 0, 0]); x[1]++; x[2] += n2(r.amount); if (!jaHas(r)) x[3]++; });
+    return { cols: ["الشهر", "عدد القيود", "الإجمالي", "بلا مرفقات"], num: [1, 2, 3], rows: Object.values(m).sort((a, b) => b[0].localeCompare(a[0])).map(x => [x[0], x[1], +x[2].toFixed(2), x[3]]) };
+  }
+  const src = jaTab === "nodoc" ? L.filter(r => !jaHas(r)) : L;
+  return { cols: ["التاريخ", "رقم القيد", "البيان", "المبلغ", "المصدر", "المرفقات"], num: [3, 5], rows: src.map(r => [r.entry_date, r.entry_no || "", r.description || "", +n2(r.amount).toFixed(2), r.source === "apex" ? "Apex" : "الموقع", (jaDocs[String(r.id)] || []).length]) };
+}
+function jaReport() {
+  const R = jaTabRows(jaFiltered()), t = document.querySelector("[data-jt].on");
+  return repFromRows("أرشيف القيود اليومية — " + (t ? t.textContent.replace(/^\S+\s/, "") : ""), `${$("jaFrom").value} ← ${$("jaTo").value}`, R.cols, R.rows, R.num);
+}
+function jaForm(r) {
+  const L = r ? jaLines(r) : [{}, {}];
+  openDlg(r ? "✎ تعديل قيد في الأرشيف" : "➕ قيد يومي جديد", `<div class="form">
+    <div><label>رقم القيد (كما في Apex)</label><input class="fld" id="jfNo" value="${esc(r ? r.entry_no || "" : "")}"></div>
+    <div><label>التاريخ</label><input class="fld" type="date" id="jfDate" value="${esc(r ? r.entry_date : iso(businessToday()))}"></div>
+    <div class="full"><label>البيان</label><input class="fld" id="jfDesc" value="${esc(r ? r.description || "" : "")}"></div>
+    <div class="full"><table class="mrows"><thead><tr><th>رقم الحساب</th><th style="min-width:180px">اسم الحساب</th><th style="width:110px">مدين</th><th style="width:110px">دائن</th><th>ملاحظة</th><th></th></tr></thead><tbody id="jfBody"></tbody></table>
+      <div class="actions" style="justify-content:space-between"><button class="btn sm" id="jfAddL">➕ سطر</button><span class="note" id="jfBal" style="margin:0"></span></div></div>
+    <div class="full"><label>وسوم / تصنيف (اختياري)</label><input class="fld" id="jfTags" value="${esc(r ? r.tags || "" : "")}" placeholder="مثال: رواتب، إيجار، تسوية"></div>
+    ${r ? "" : `<div class="full">${docPickerHtml("jfFiles", "إرفاق ملف القيد PDF / صورة")}</div>`}
+    <div class="full"><button class="btn green" id="jfOk">💾 حفظ في الأرشيف</button></div></div>`);
+  $("dlg").classList.add("wide");
+  if (!r) docPickerBind("jfFiles");
+  const add = (l = {}) => { const tr = document.createElement("tr");
+    tr.innerHTML = `<td><input class="fld l-a" value="${esc(l.account || "")}"></td><td><input class="fld l-n" value="${esc(l.account_name || "")}"></td><td><input class="fld l-d" type="number" step="0.01" min="0" value="${n2(l.debit) || ""}"></td><td><input class="fld l-c" type="number" step="0.01" min="0" value="${n2(l.credit) || ""}"></td><td><input class="fld l-m" value="${esc(l.note || "")}"></td><td><button class="btn sm red l-x">✕</button></td>`;
+    $("jfBody").appendChild(tr); tr.querySelectorAll("input").forEach(i => i.oninput = bal); tr.querySelector(".l-x").onclick = () => { tr.remove(); bal(); }; };
+  const read = () => [...$("jfBody").children].map(tr => ({ account: tr.querySelector(".l-a").value.trim(), account_name: tr.querySelector(".l-n").value.trim(), debit: Number(tr.querySelector(".l-d").value || 0), credit: Number(tr.querySelector(".l-c").value || 0), note: tr.querySelector(".l-m").value.trim() })).filter(l => l.account || l.account_name || l.debit || l.credit);
+  function bal() { const ls = read(), d = ls.reduce((x, l) => x + l.debit, 0), c = ls.reduce((x, l) => x + l.credit, 0);
+    $("jfBal").innerHTML = `مدين ${fmt(d)} • دائن ${fmt(c)} ${Math.abs(d - c) < 0.01 ? '<span class="tag green">متوازن</span>' : `<span class="tag red">فرق ${fmt(d - c)}</span>`}`; }
+  L.forEach(add); bal(); $("jfAddL").onclick = () => add();
+  $("jfOk").onclick = async () => {
+    const lines = read(), d = lines.reduce((x, l) => x + l.debit, 0), c = lines.reduce((x, l) => x + l.credit, 0);
+    if (!$("jfDate").value) { toast("حدد التاريخ"); return; }
+    if (!lines.length && !$("jfDesc").value.trim()) { toast("اكتب البيان أو أسطر القيد"); return; }
+    if (Math.abs(d - c) >= 0.01 && !confirm("القيد غير متوازن (المدين لا يساوي الدائن). حفظه كما هو؟")) return;
+    const row = { entry_no: $("jfNo").value.trim(), entry_date: $("jfDate").value, description: $("jfDesc").value.trim(), lines, amount: Math.max(d, c), tags: $("jfTags").value.trim(), updated_at: new Date().toISOString() };
+    let res;
+    if (r) res = await sb.from("journal_archive").update(row).eq("id", r.id).select("id").single();
+    else res = await sb.from("journal_archive").insert(Object.assign(row, { source: "manual", created_by: (myEmail || "").toLowerCase() })).select("id").single();
+    if (res.error) { toast("⚠ " + (/journal_archive/.test(res.error.message) ? "شغّل ملف SQL رقم 25 في Supabase أولاً" : res.error.message), 6000); return; }
+    const fs = !r && $("jfFiles") ? [...$("jfFiles").files] : [];
+    if (fs.length) { try { await docUpload("journal", String(res.data.id), fs); } catch (e) { toast("⚠ حُفظ القيد لكن تعذر رفع المرفق: " + docErr(e), 7000); } }
+    $("dlg").close(); toast("✔ حُفظ القيد في الأرشيف"); jaLoad();
+  };
+}
 
 // ----- حجم العرض (A− / A+) -----
 function setFz(z) {
@@ -1772,6 +2099,8 @@ function showView(v) {
   if (v === "offers") loadOffers();
   if (v === "zid") loadZid();
   if (v === "wa") loadWa();
+  if (v === "stores") stInit();
+  if (v === "jarch") jaInit();
   if (v === "log") loadLog();
   if (REP_GROUP[v]) {
     rcFilter = v;
@@ -5482,7 +5811,7 @@ function initBranch() {
   brLineAdd(); brLineAdd(); brLinesTot();
   $("brAddLine").onclick = () => brLineAdd(true);
   $("brSave").onclick = brSaveMulti;
-  ["brQ", "brFKind", "brFCat", "brFItem", "brFStatus"].forEach(id => $(id).oninput = brRenderList);
+  ["brQ", "brFKind", "brFCat", "brFItem", "brFStatus", "brFDoc"].forEach(id => $(id).oninput = brRenderList);
   $("brBulkCls").onclick = () => brClassifyDlg([...brSel]);
   $("brBulkOk").onclick = () => brSetStatus([...brSel], "approved");
   $("brBulkNo").onclick = () => brSetStatus([...brSel], "rejected");
@@ -5603,9 +5932,15 @@ function brKpiHtml(rows, run, endDate) {
   return `<div class="kpis br-row" style="--n:${k.length}">${k.map(card).join("")}</div>` + (extra.length ? `<div class="kpis" style="margin-top:10px">${extra.map(card).join("")}</div>` : "");
 }
 
+// فلتر المرفقات: yes لها مرفق • no بدون • noexp مصروفات بدون مرفق
+function brDocOk(r, dc, docs) {
+  if (!dc) return true;
+  const has = !!(r.doc_ref && docs[r.doc_ref] && docs[r.doc_ref].length);
+  return dc === "yes" ? has : dc === "no" ? !has : (!has && r.kind === "expense");
+}
 function brFiltered() {
-  const q = brNorm($("brQ").value), k = $("brFKind").value, c = $("brFCat").value, it = $("brFItem").value, st = $("brFStatus").value;
-  return brRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st) && (!q || brMatch(r, $("brQ").value)));
+  const q = brNorm($("brQ").value), k = $("brFKind").value, c = $("brFCat").value, it = $("brFItem").value, st = $("brFStatus").value, dc = $("brFDoc").value;
+  return brRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st) && (!q || brMatch(r, $("brQ").value)) && brDocOk(r, dc, brDocs));
 }
 function brRenderList() {
   const rows = brFiltered().slice().reverse(), sel = brCanCls() || brBoss();
@@ -6096,7 +6431,7 @@ const PERM_TREE = [
 ];
 const PERM_INDEX = {}; PERM_TREE.forEach(([g, items]) => items.forEach(x => PERM_INDEX[x[0]] = x));
 // الشاشة ← المفاتيح التي تفتحها في النظام الجديد
-const VIEW_REQ = { inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
+const VIEW_REQ = { jarch: ["v.acc"], stores: ["v.apex", "v.total"], inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
 const isV2 = () => (me.perms || []).includes("_v2");
 // تحويل صلاحيات مستخدم قديم إلى مفاتيح النظام الجديد (لتعبئة النموذج)
 function permsToV2(perms) {
@@ -6772,8 +7107,8 @@ function brfInit() {
   brChips("brfPeriods", "brfCustom", "brfFrom", "brfTo", () => brfPeriod, v => brfPeriod = v, () => loadBranchFind());
   let tm = null; const later = () => { clearTimeout(tm); tm = setTimeout(brfRender, 200); };
   ["brfQ", "brfMin", "brfMax"].forEach(id => $(id).oninput = later);
-  ["brfKind", "brfCat", "brfItem", "brfStatus", "brfDir", "brfGroup", "brfSort"].forEach(id => $(id).onchange = () => { if (id === "brfCat") brfFillItems(); brfRender(); });
-  $("brfClear").onclick = () => { ["brfQ", "brfMin", "brfMax"].forEach(id => $(id).value = ""); ["brfKind", "brfCat", "brfItem", "brfStatus", "brfDir"].forEach(id => $(id).value = ""); $("brfGroup").value = ""; brfFillItems(); brfRender(); };
+  ["brfKind", "brfCat", "brfItem", "brfStatus", "brfDoc", "brfDir", "brfGroup", "brfSort"].forEach(id => $(id).onchange = () => { if (id === "brfCat") brfFillItems(); brfRender(); });
+  $("brfClear").onclick = () => { ["brfQ", "brfMin", "brfMax"].forEach(id => $(id).value = ""); ["brfKind", "brfCat", "brfItem", "brfStatus", "brfDoc", "brfDir"].forEach(id => $(id).value = ""); $("brfGroup").value = ""; brfFillItems(); brfRender(); };
   $("brfXls").onclick = () => exportCsv(brfReport());
   $("brfPdf").onclick = () => printReport(brfReport());
   $("brfReload").onclick = () => loadBranchFind(true);
@@ -6803,7 +7138,8 @@ function brfFiltered() {
   const mn = $("brfMin").value === "" ? null : Number($("brfMin").value), mx = $("brfMax").value === "" ? null : Number($("brfMax").value);
   // البحث: عدة كلمات = كلها لازم تتطابق؛ «أ | ب» = أي منهما
   const alts = q ? q.split("|").map(s => s.trim()).filter(Boolean) : [];
-  const L = brfRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st)
+  const dc = $("brfDoc").value;
+  const L = brfRows.filter(r => (!k || r.kind === k) && (!c || r.category === c) && (!it || r.item === it) && (!st || r.status === st) && brDocOk(r, dc, brfDocs)
     && (!dir || (dir === "up" ? brDir(r) > 0 : brDir(r) < 0)) && (mn === null || Number(r.amount) >= mn) && (mx === null || Number(r.amount) <= mx)
     && (!alts.length || alts.some(a => a.split(/\s+/).every(w => brMatch(r, w)))));
   // المجموع التراكمي بالترتيب الزمني دائماً، ثم العرض بالترتيب المختار (الافتراضي: الأحدث أولاً)
@@ -6857,7 +7193,7 @@ function brfMark(s) { // تمييز كلمة البحث داخل النص
 function brfReport() {
   const L = brfFiltered(), [f, t] = brRange(brfPeriod, "brfFrom", "brfTo"), g = $("brfGroup").value;
   const flt = [$("brfQ").value.trim() && "بحث: " + $("brfQ").value.trim(), $("brfKind").value && (BR_KIND[$("brfKind").value] || [""])[0], $("brfCat").value, $("brfItem").value,
-    $("brfStatus").value && (BR_ST[$("brfStatus").value] || [""])[0], $("brfDir").value && ($("brfDir").value === "up" ? "زيادة فقط" : "نقص فقط"),
+    $("brfStatus").value && (BR_ST[$("brfStatus").value] || [""])[0], $("brfDoc").value && $("brfDoc").selectedOptions[0].textContent, $("brfDir").value && ($("brfDir").value === "up" ? "زيادة فقط" : "نقص فقط"),
     $("brfMin").value && "من " + $("brfMin").value, $("brfMax").value && "إلى " + $("brfMax").value].filter(Boolean);
   const up = L.filter(r => brDir(r) > 0 && r.status !== "rejected").reduce((s, r) => s + Number(r.amount), 0), dn = L.filter(r => brDir(r) < 0 && r.status !== "rejected").reduce((s, r) => s + Number(r.amount), 0);
   const tables = [{ title: "الملخص", cols: ["البند", "القيمة"], num: [false, true], rows: [["عدد الحركات", L.length], ["إجمالي الزيادة", brR2(up)], ["إجمالي النقص", brR2(dn)], ["الصافي", brR2(up - dn)]] }];
@@ -7018,7 +7354,7 @@ async function brSpellSuggestDlg() {
 // مسح البحث والفلاتر عند الانتقال بين الأقسام (بداية بحث جديد)
 function brClearSearch() {
   ["brQ", "brrSearch", "brfQ", "brfMin", "brfMax"].forEach(id => { if ($(id)) $(id).value = ""; });
-  ["brFKind", "brFCat", "brFItem", "brFStatus", "brrCat", "brrItem", "brfKind", "brfCat", "brfItem", "brfStatus", "brfDir", "brfGroup"].forEach(id => { if ($(id)) $(id).value = ""; });
+  ["brFKind", "brFCat", "brFItem", "brFStatus", "brFDoc", "brfDoc", "brrCat", "brrItem", "brfKind", "brfCat", "brfItem", "brfStatus", "brfDir", "brfGroup"].forEach(id => { if ($(id)) $(id).value = ""; });
   if ($("brfSort")) $("brfSort").value = "desc";
 }
 
@@ -7496,7 +7832,7 @@ const WEB_PERMS = [
   ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"], ["web.online", "🌐 الطلب أونلاين"]];
 // الشاشة ← الصلاحيات التي تفتحها
 const VIEW_PERMS = { reports: ["web.sales"], center: ["web.sales"], track: ["web.sales"], products: ["web.menu"], offers: ["web.customers"], customers: ["web.customers"], suppliers: ["web.suppliers"],
-  stock: ["web.stock"], acc: ["web.accounts"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
+  stock: ["web.stock"], acc: ["web.accounts"], jarch: ["web.accounts"], stores: ["web.sales"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
 let me = { role: "owner", perms: [] };
 const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
