@@ -482,6 +482,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="hr" data-v="hr">👔 الموظفين والرواتب</button>
     <button data-g="hr" data-v="rep_hr">📑 تقارير</button>
     <button data-g="ext" data-v="stores">🛵 المتاجر الإلكترونية</button>
+    <button data-g="ext" data-v="stprices">💲 أسعار المتاجر</button>
     <button data-g="ext" data-v="wa">📲 طلبات واتساب</button>
     <button data-g="ext" data-v="zid">🛒 متجر زد <span class="badge hidden" id="zidBadge"></span></button>
     <button data-g="branch" data-v="branch">📒 الحركات والتسجيل</button>
@@ -1061,6 +1062,34 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <div id="stBody"></div>
   </main></section>
 
+  <section class="view" id="v-stprices"><main>
+    <div class="card">
+      <h2>💲 قوائم أسعار المتاجر في Apex <span class="tag" id="spInfo"></span></h2>
+      <div class="toolbar">
+        <select class="fld" id="spStore" style="width:auto"></select>
+        <input type="search" class="fld" id="spQ" placeholder="🔍 الصنف">
+        <select class="fld" id="spCat" style="width:auto"><option value="">كل الأقسام</option></select>
+        <select class="fld" id="spShow" style="width:auto"><option value="">كل الأصناف</option><option value="chg">✎ المعدّلة فقط</option><option value="low">⚠ زيادتها أقل من المطلوب</option><option value="eq">= نفس سعر المطعم</option></select>
+        <button class="btn sm ghost" id="spReload">⟳ تحديث</button>
+        <button class="btn sm ghost" id="spCsv">📤 Excel (لتحديث تطبيق المتجر)</button>
+      </div>
+      <div class="toolbar" id="spBulk">
+        <b>تعديل جماعي للأصناف الظاهرة:</b>
+        <label>سعر المطعم + <input type="number" class="fld" id="spPct" step="0.5" style="width:90px" placeholder="%"> %</label>
+        <select class="fld" id="spRound" style="width:auto"><option value="1">تقريب لأقرب 1 ريال للأعلى</option><option value="0.5">لأقرب 0.5</option><option value="5">لأقرب 5 ريال للأعلى</option><option value="0">بدون تقريب</option></select>
+        <button class="btn sm" id="spApply">تطبيق على الظاهر</button>
+        <button class="btn sm ghost" id="spNeed">تطبيق الزيادة المطلوبة لتعويض العمولة</button>
+        <button class="btn sm ghost" id="spUndo">↩ إلغاء التعديلات</button>
+      </div>
+      <div class="kpis" id="spKpis"></div>
+      <div class="scroll" style="max-height:640px" id="spList"></div>
+      <div class="actions" style="justify-content:space-between;align-items:center"><span class="note" id="spSum" style="margin:0"></span><button class="btn green" id="spSend">💾 إرسال التعديلات إلى Apex</button></div>
+      <p class="note">التعديل هنا يُرسل إلى برنامج Apex عبر الجسر (خلال دقيقتين تقريباً) ويغيّر سعر الصنف في قائمة هذا المتجر فقط، ويحفظ الجسر السعر القديم في ملف prices_backup.csv على جهاز Apex.
+        بعد التنفيذ أعد فتح شاشة الكاشير في Apex لتظهر الأسعار الجديدة. تطبيق المتجر نفسه (هنقر بارتنر / كيتا / نون) لا يتحدث تلقائياً — صدّر ملف Excel وحدّث الأسعار في لوحة المتجر.</p>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>📨 آخر أوامر تعديل الأسعار</h2><div class="scroll" style="max-height:360px" id="spJobs"></div></div>
+  </main></section>
+
   <section class="view" id="v-jarch"><main>
     <div class="card">
       <h2>🗄 أرشيف القيود اليومية <span class="tag" id="jaInfo"></span></h2>
@@ -1520,6 +1549,117 @@ async function stSettings() {
     if (error) { toast("⚠ " + error.message, 6000); return; }
     $("dlg").close(); toast("✔ حُفظت العمولات"); await stLoadCfg(); if (stData) { const days = null; stLoad(); }
   };
+}
+
+
+// =====================================================================
+//  💲 قوائم أسعار المتاجر (من Apex) — تعديل وإرسال إلى Apex عبر الجسر
+// =====================================================================
+let spMasters = [], spRows = [], spEdits = {}, spTimer = null;
+const spOwner = () => isOwner();
+function spInit() {
+  if (!spInit.done) {
+    spInit.done = true;
+    ["spQ", "spCat", "spShow"].forEach(id => $(id).oninput = spRender);
+    $("spStore").onchange = () => { spFillCats(); spRender(); };
+    $("spReload").onclick = () => spLoad(true);
+    $("spApply").onclick = () => spBulk(n2($("spPct").value));
+    $("spNeed").onclick = () => { const st = spCur(); const c = (stCfg[st ? st.name : ""] || {}).commission; if (!c) { toast("أدخل عمولة هذا المتجر أولاً من «⚙ عمولات المتاجر» في شاشة المتاجر الإلكترونية"); return; } spBulk(+((1 / (1 - c / 100) - 1) * 100).toFixed(1)); };
+    $("spUndo").onclick = () => { spEdits = {}; spRender(); };
+    $("spSend").onclick = spSend;
+    $("spCsv").onclick = () => exportCsv(spReport());
+  }
+  ["spBulk", "spSend"].forEach(id => $(id).classList.toggle("hidden", !spOwner()));
+  spLoad();
+}
+const spCur = () => spMasters.find(m => String(m.comp_id) === $("spStore").value);
+async function spLoad(force) {
+  $("spList").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>';
+  try {
+    await stLoadCfg().catch(() => {});
+    const m = await sb.from("apex_store_masters").select("*").order("comp_id");
+    if (m.error) throw m.error;
+    spMasters = m.data || [];
+    spRows = await all(() => sb.from("apex_store_prices").select("*").order("cat_name").order("item_name"));
+  } catch (e) { $("spList").innerHTML = `<div class="empty" style="color:var(--red)">⚠ ${esc(/apex_store/.test(e.message || "") ? "شغّل ملف SQL رقم 27 في Supabase ثم حدّث جسر Apex إلى 1.7" : (e.message || e))}</div>`; return; }
+  if (!spMasters.length) { $("spList").innerHTML = '<div class="empty">لم تصل قوائم الأسعار من Apex بعد — حدّث الجسر إلى 1.7 وشغّل «2- إرسال الآن»</div>'; return; }
+  const v = $("spStore").value;
+  $("spStore").innerHTML = spMasters.map(m => `<option value="${m.comp_id}">${esc(m.name)} (${spRows.filter(r => r.comp_id === m.comp_id).length})</option>`).join("");
+  if (v && spMasters.some(m => String(m.comp_id) === v)) $("spStore").value = v;
+  spFillCats(); spRender(); spJobs();
+  const upd = spRows.reduce((x, r) => r.updated_at > x ? r.updated_at : x, "");
+  $("spInfo").textContent = upd ? "آخر قراءة من Apex " + new Date(upd).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17) : "";
+}
+function spFillCats() {
+  const st = spCur(), v = $("spCat").value, cats = [...new Set(spRows.filter(r => st && r.comp_id === st.comp_id).map(r => r.cat_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  $("spCat").innerHTML = '<option value="">كل الأقسام</option>' + cats.map(c => `<option${c === v ? " selected" : ""}>${esc(c)}</option>`).join("");
+}
+function spNeedPct() { const st = spCur(), c = n2((stCfg[st ? st.name : ""] || {}).commission); return c ? (1 / (1 - c / 100) - 1) * 100 : null; }
+function spList() {
+  const st = spCur(); if (!st) return [];
+  const q = $("spQ").value.trim(), cat = $("spCat").value, sh = $("spShow").value, need = spNeedPct();
+  return spRows.filter(r => r.comp_id === st.comp_id && (!q || String(r.item_name || "").includes(q) || String(r.item_code || "") === q) && (!cat || r.cat_name === cat)
+    && (!sh || (sh === "chg" ? spEdits[r.detail_id] != null : sh === "eq" ? Math.abs(n2(r.price) - n2(r.base_price)) < 0.01 : (need != null && r.base_price ? (spNew(r) / n2(r.base_price) - 1) * 100 < need - 0.05 : false))));
+}
+const spNew = r => spEdits[r.detail_id] != null ? spEdits[r.detail_id] : n2(r.price);
+const spPctOf = r => r.base_price ? (spNew(r) / n2(r.base_price) - 1) * 100 : null;
+function spRender() {
+  const L = spList(), need = spNeedPct(), st = spCur(), own = spOwner();
+  const all0 = spRows.filter(r => st && r.comp_id === st.comp_id), chg = Object.keys(spEdits).filter(k => all0.some(r => String(r.detail_id) === k));
+  const avg = (() => { const x = all0.filter(r => r.base_price); return x.length ? x.reduce((s, r) => s + spPctOf(r), 0) / x.length : null; })();
+  $("spKpis").innerHTML = `<div class="kpi main"><div class="l">${esc(st ? st.name : "")}</div><div class="v">${all0.length} صنف</div></div>
+    <div class="kpi"><div class="l">متوسط الزيادة على المطعم</div><div class="v">${avg == null ? "—" : stPct(avg)}</div></div>
+    <div class="kpi"><div class="l">العمولة / الزيادة المطلوبة</div><div class="v">${need == null ? "—" : n2((stCfg[st.name] || {}).commission) + "% / +" + need.toFixed(1) + "%"}</div></div>
+    <div class="kpi"><div class="l">أصناف لا تغطي العمولة</div><div class="v" style="color:var(--red)">${need == null ? "—" : all0.filter(r => r.base_price && spPctOf(r) < need - 0.05).length}</div></div>
+    <div class="kpi"><div class="l">تعديلات غير مرسلة</div><div class="v" style="color:${chg.length ? "var(--amber,#b7791f)" : "inherit"}">${chg.length}</div></div>`;
+  $("spList").innerHTML = L.length ? `<table><tr><th>الصنف</th><th>الحجم</th><th class="hm">القسم</th><th>سعر المطعم</th><th>سعر المتجر في Apex</th><th>السعر الجديد</th><th>الزيادة على المطعم</th><th>الفرق</th></tr>` +
+    L.map(r => { const p = spPctOf(r), ed = spEdits[r.detail_id] != null;
+      return `<tr${r.active === 0 ? ' style="opacity:.55"' : ""}><td><b>${esc(r.item_name || r.item_code)}</b>${r.active === 0 ? ' <span class="tag">موقوف</span>' : ""}</td><td>${esc(r.size_name || "")}</td><td class="hm">${esc(r.cat_name || "")}</td>
+      <td class="n">${r.base_price == null ? "—" : fmt(r.base_price)}</td><td class="n">${fmt(r.price)}</td>
+      <td>${own ? `<input class="fld sp-in" type="number" step="0.01" min="0" data-sp="${r.detail_id}" value="${ed ? spEdits[r.detail_id] : ""}" placeholder="${n2(r.price)}" style="width:100px;${ed ? "border-color:var(--amber,#b7791f);font-weight:700" : ""}">` : fmt(spNew(r))}</td>
+      <td class="n" style="color:${p == null || need == null ? "inherit" : p >= need - 0.05 ? "var(--green)" : "var(--red)"}">${p == null ? "—" : stPct(p)}</td><td class="n">${r.base_price == null ? "—" : fmt(spNew(r) - n2(r.base_price))}</td></tr>`; }).join("") + "</table>"
+    : '<div class="empty">لا توجد أصناف</div>';
+  $("spList").querySelectorAll("[data-sp]").forEach(i => i.onchange = () => { const r = spRows.find(x => x.detail_id === Number(i.dataset.sp)), v = i.value === "" ? null : Math.round(Number(i.value) * 100) / 100;
+    if (v == null || Math.abs(v - n2(r.price)) < 0.005) delete spEdits[r.detail_id]; else spEdits[r.detail_id] = v; spRender(); });
+  $("spSum").textContent = chg.length ? `${chg.length} تعديل جاهز للإرسال إلى Apex` : "";
+}
+function spBulk(pct) {
+  if (!spOwner()) return;
+  if (!pct && pct !== 0) { toast("اكتب النسبة"); return; }
+  const rd = Number($("spRound").value), L = spList().filter(r => r.base_price);
+  if (!L.length) { toast("لا توجد أصناف لها سعر مطعم"); return; }
+  if (!confirm(`تعديل سعر ${L.length} صنف إلى (سعر المطعم + ${pct}%)؟ لن يُرسل شيء قبل الضغط على «إرسال».`)) return;
+  L.forEach(r => { let v = n2(r.base_price) * (1 + pct / 100); v = rd ? Math.ceil(v / rd - 1e-9) * rd : Math.round(v * 100) / 100; v = Math.round(v * 100) / 100;
+    if (Math.abs(v - n2(r.price)) < 0.005) delete spEdits[r.detail_id]; else spEdits[r.detail_id] = v; });
+  spRender();
+}
+async function spSend() {
+  const st = spCur(), ids = Object.keys(spEdits).map(Number).filter(id => spRows.some(r => r.detail_id === id && r.comp_id === st.comp_id));
+  if (!ids.length) { toast("لا توجد تعديلات"); return; }
+  const rows = ids.map(id => { const r = spRows.find(x => x.detail_id === id); return { detail_id: id, comp_id: r.comp_id, item_code: r.item_code, item_name: r.item_name, size_name: r.size_name, old_price: n2(r.price), new_price: spEdits[id], created_by: (myEmail || "").toLowerCase() }; });
+  const sample = rows.slice(0, 8).map(x => `${x.item_name}${x.size_name ? " " + x.size_name : ""}: ${fmt(x.old_price)} ← ${fmt(x.new_price)}`).join("\n");
+  if (!confirm(`إرسال ${rows.length} تعديل سعر إلى Apex لمتجر «${st.name}»؟\n\n${sample}${rows.length > 8 ? "\n…" : ""}`)) return;
+  const { error } = await sb.from("apex_price_jobs").insert(rows);
+  if (error) { toast("⚠ " + error.message, 6000); return; }
+  ids.forEach(id => delete spEdits[id]);
+  toast(`✔ أُرسل ${rows.length} تعديل — يُنفَّذ في Apex خلال دقيقتين تقريباً`, 5000);
+  spRender(); spJobs();
+  clearInterval(spTimer); let n = 0; spTimer = setInterval(() => { if (view !== "stprices" || ++n > 20) { clearInterval(spTimer); return; } spJobs(true); }, 20000);
+}
+async function spJobs(refresh) {
+  const { data, error } = await sb.from("apex_price_jobs").select("*").order("id", { ascending: false }).limit(150);
+  if (error) { $("spJobs").innerHTML = ""; return; }
+  const L = data || [], ST = { pending: ["⏳ بانتظار الجسر", "amber"], taken: ["⚙ قيد التنفيذ", "amber"], done: ["✔ تم في Apex", "green"], failed: ["✖ لم يُنفذ", "red"] };
+  $("spJobs").innerHTML = L.length ? `<table><tr><th>الوقت</th><th>المتجر</th><th>الصنف</th><th>القديم</th><th>الجديد</th><th>الحالة</th><th>بواسطة</th></tr>` + L.map(j => { const m = spMasters.find(x => x.comp_id === j.comp_id), s0 = ST[j.status] || [j.status, ""];
+    return `<tr><td class="n">${esc(new Date(j.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17))}</td><td>${esc(m ? m.name : j.comp_id)}</td><td>${esc((j.item_name || j.item_code || "") + (j.size_name ? " " + j.size_name : ""))}</td>
+      <td class="n">${fmt(j.old_price)}</td><td class="n"><b>${fmt(j.new_price)}</b></td><td><span class="tag ${s0[1]}">${s0[0]}</span>${j.status === "failed" && j.result ? `<div class="note" style="margin:0">${esc(j.result)}</div>` : ""}</td><td class="note">${esc(j.created_by || "")}</td></tr>`; }).join("") + "</table>"
+    : '<div class="empty">لا توجد أوامر بعد</div>';
+  if (refresh && L.some(j => j.status === "done" && j.done_at && Date.now() - Date.parse(j.done_at) < 60000)) spLoad();
+}
+function spReport() {
+  const st = spCur(), L = spList();
+  return repFromRows("قائمة أسعار " + (st ? st.name : ""), new Date().toISOString().slice(0, 10), ["الصنف", "الحجم", "القسم", "سعر المطعم", "السعر الحالي", "السعر الجديد", "الزيادة على المطعم %"],
+    L.map(r => [r.item_name || r.item_code, r.size_name || "", r.cat_name || "", r.base_price == null ? "" : n2(r.base_price), n2(r.price), spNew(r), spPctOf(r) == null ? "" : +spPctOf(r).toFixed(1)]), [3, 4, 5, 6]);
 }
 
 // ----- تقارير الطلبات الخارجية (المتاجر) -----
@@ -2225,6 +2365,7 @@ function showView(v) {
   if (v === "zid") loadZid();
   if (v === "wa") loadWa();
   if (v === "stores") stInit();
+  if (v === "stprices") spInit();
   if (v === "jarch") jaInit();
   if (v === "log") loadLog();
   if (REP_GROUP[v]) {
@@ -6566,7 +6707,7 @@ const PERM_TREE = [
 ];
 const PERM_INDEX = {}; PERM_TREE.forEach(([g, items]) => items.forEach(x => PERM_INDEX[x[0]] = x));
 // الشاشة ← المفاتيح التي تفتحها في النظام الجديد
-const VIEW_REQ = { jarch: ["v.acc"], stores: ["v.apex", "v.total"], rep_stores: ["v.apex", "v.total"], inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
+const VIEW_REQ = { jarch: ["v.acc"], stores: ["v.apex", "v.total"], rep_stores: ["v.apex", "v.total"], stprices: ["v.apex", "v.total"], inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
 const isV2 = () => (me.perms || []).includes("_v2");
 // تحويل صلاحيات مستخدم قديم إلى مفاتيح النظام الجديد (لتعبئة النموذج)
 function permsToV2(perms) {
@@ -7986,7 +8127,7 @@ const WEB_PERMS = [
   ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"], ["web.online", "🌐 الطلب أونلاين"]];
 // الشاشة ← الصلاحيات التي تفتحها
 const VIEW_PERMS = { reports: ["web.sales"], center: ["web.sales"], track: ["web.sales"], products: ["web.menu"], offers: ["web.customers"], customers: ["web.customers"], suppliers: ["web.suppliers"],
-  stock: ["web.stock"], acc: ["web.accounts"], jarch: ["web.accounts"], stores: ["web.sales"], rep_stores: ["web.sales"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
+  stock: ["web.stock"], acc: ["web.accounts"], jarch: ["web.accounts"], stores: ["web.sales"], rep_stores: ["web.sales"], stprices: ["web.sales"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
 let me = { role: "owner", perms: [] };
 const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
