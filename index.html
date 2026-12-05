@@ -495,6 +495,11 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="admin" data-v="admin">🛡 الإدارة</button>
     <button data-g="admin" data-v="screens">📺 الشاشات</button>
   </nav>
+  <nav class="subtabs hidden" id="subtabs3" aria-label="تقارير الأقسام" style="padding-top:4px">
+    <button data-g="ext" data-v="rep_stores">📑 تقارير المتاجر الإلكترونية</button>
+    <button data-g="ext" data-v="rep_wa">📑 تقارير طلبات واتساب</button>
+    <button data-g="ext" data-v="rep_zid">📑 تقارير متجر زد</button>
+  </nav>
   </div>
 
   <section class="view" id="v-reports">
@@ -694,7 +699,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
       <div class="grid"><div class="card"><h2>أعلى 10 أرصدة مستحقة (Apex)</h2><div class="chart tall"><canvas id="apxSupCh"></canvas></div></div>
         <div class="card"><h2>أكبر الموردين مشتريات (Apex)</h2><div class="chart tall"><canvas id="apxSupMix"></canvas></div></div></div>
       <div class="scroll" style="margin-top:10px" id="tblApxSup"></div>
-      <p class="note">تُقرأ من برنامج Apex عبر الجسر كل 30 دقيقة، والرصيد مطابق لـ«كشف حساب مورد» في Apex: <b>دائن</b> = مستحق للمورد • <b>مدين</b> = دفعنا له أكثر من مشترياته. «المورد النقدي» لا يدخل في المجاميع.</p>
+      <p class="note">تُقرأ من برنامج Apex عبر الجسر كل 30 دقيقة، والرصيد مطابق لـ«كشف حساب مورد» في Apex، وللموردين الذين يظهرون مدينين فيه يُعتمد رصيدهم في <b>الحسابات العامة</b> (📒): <b>دائن</b> = مستحق للمورد • <b>مدين</b> = دفعنا له أكثر من مشترياته. «المورد النقدي» لا يدخل في المجاميع.</p>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>🧾 آخر فواتير المشتريات والسدادات</h2>
@@ -1517,6 +1522,123 @@ async function stSettings() {
   };
 }
 
+// ----- تقارير الطلبات الخارجية (المتاجر) -----
+async function stFetchData(f, t) {
+  const days = []; let a = new Date(f);
+  while (iso(a) <= t) { const b = new Date(a); b.setDate(b.getDate() + 9); const to = iso(b) < t ? iso(b) : t;
+    const { data, error } = await sb.from("apex_daily").select("day,data").gte("day", iso(a)).lte("day", to);
+    if (error) throw error; days.push(...(data || [])); a = new Date(to); a.setDate(a.getDate() + 1); }
+  return days;
+}
+// تقارير طلبات واتساب ومتجر زد (من جداول الطلبات في الموقع)
+async function chanOrdersReport(key, p) {
+  const f = p.from, t = p.to, r2 = v => Math.round(Number(v || 0) * 100) / 100, wa = key.startsWith("local:wa_");
+  const base = { title: REP_INDEX[key][1], sub: `${f} ← ${t} • ${wa ? "طلبات كتالوج واتساب" : "طلبات متجر زد"}` };
+  const tz = ts => { const d = new Date(Date.parse(ts) + 3 * 3600e3).toISOString(); return { day: d.slice(0, 10), h: +d.slice(11, 13) }; };
+  const rows0 = await all(() => sb.from(wa ? "wa_orders" : "zid_orders").select("*").gte("received_at", f + "T00:00:00+03:00").lte("received_at", t + "T23:59:59+03:00").order("received_at"));
+  const L = rows0.map(r => Object.assign({}, r, tz(r.received_at), { amt: n2(r.total ?? r.amount ?? r.grand_total ?? 0), ok: !!r.pos_order_no }));
+  if (!L.length) return Object.assign(base, { summary: "لا توجد طلبات في هذه الفترة", tables: [] });
+  const tot = L.reduce((s, r) => s + r.amt, 0), okN = L.filter(r => r.ok).length;
+  const head = `${L.length} طلب • ${fmt(tot)} ر.س • سُجل في الكاشير ${okN} (${r2(okN / L.length * 100)}%)`;
+  if (key.endsWith("_daily")) {
+    const m = {}; L.forEach(r => { const x = m[r.day] || (m[r.day] = [r.day, 0, 0, 0]); x[1]++; x[2] += r.amt; if (r.ok) x[3]++; });
+    return Object.assign(base, { summary: head, tables: [lrT("يومياً", ["اليوم", "الطلبات", "القيمة", "متوسط الطلب", "سُجل في الكاشير"], [false, true, true, true, true], Object.values(m).map(x => [x[0], x[1], r2(x[2]), r2(x[1] ? x[2] / x[1] : 0), x[3]]))] });
+  }
+  if (key.endsWith("_hours")) {
+    const H = {}, W = {}, WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    L.forEach(r => { (H[r.h] = H[r.h] || [0, 0]); H[r.h][0]++; H[r.h][1] += r.amt; const w = new Date(r.day + "T12:00:00").getDay(); (W[w] = W[w] || [0, 0]); W[w][0]++; W[w][1] += r.amt; });
+    const hr = Object.keys(H).map(Number).sort((a, b) => ((a + 18) % 24) - ((b + 18) % 24)).map(h => [String(h).padStart(2, "0") + ":00", H[h][0], r2(H[h][1])]);
+    const pk = hr.slice().sort((a, b) => b[1] - a[1])[0];
+    return Object.assign(base, { summary: head + (pk ? ` • الذروة ${pk[0]}` : ""), tables: [lrT("حسب الساعة", ["الساعة", "الطلبات", "القيمة"], [false, true, true], hr),
+      lrT("حسب اليوم", ["اليوم", "الطلبات", "القيمة"], [false, true, true], [6, 0, 1, 2, 3, 4, 5].filter(w => W[w]).map(w => [WD[w], W[w][0], r2(W[w][1])]))] });
+  }
+  if (key === "local:wa_customers") {
+    const m = {}; L.forEach(r => { const k = r.from_phone || r.customer_name || "—", x = m[k] || (m[k] = [r.customer_name || "", k, 0, 0, r.day, r.day]); x[2]++; x[3] += r.amt; if (r.day > x[5]) x[5] = r.day; });
+    const C = Object.values(m), rep2 = C.filter(x => x[2] > 1).length;
+    return Object.assign(base, { summary: `${C.length} عميل • عادوا للطلب: ${rep2} (${r2(rep2 / C.length * 100)}%) • ${head}`,
+      tables: [lrT("العملاء", ["العميل", "الجوال", "الطلبات", "القيمة", "أول طلب", "آخر طلب"], [false, false, true, true, false, false], C.sort((a, b) => b[3] - a[3]).map(x => [x[0], x[1], x[2], r2(x[3]), x[4], x[5]]))] });
+  }
+  // الحالة والأخطاء
+  const st = {}; L.forEach(r => { const k = (r.zid_status ? r.zid_status + " / " : "") + (r.status || "—"); const x = st[k] || (st[k] = [k, 0, 0]); x[1]++; x[2] += r.amt; });
+  const errs = L.filter(r => r.error || !r.ok);
+  return Object.assign(base, { summary: head + ` • لم تُسجل: ${L.length - okN}`, tables: [lrT("حسب الحالة", ["الحالة", "الطلبات", "القيمة"], [false, true, true], Object.values(st).sort((a, b) => b[1] - a[1]).map(x => [x[0], x[1], r2(x[2])])),
+    lrT("طلبات لم تُسجل أو بها خطأ", ["التاريخ", "الساعة", wa ? "العميل" : "رقم الطلب", "القيمة", "الحالة", "السبب"], [false, false, false, true, false, false], errs.map(r => [r.day, String(r.h).padStart(2, "0") + ":00", wa ? (r.customer_name || r.from_phone || "") : (r.code || r.zid_id || ""), r2(r.amt), r.status || "", r.error || ""]))] });
+}
+async function extLocalReport(key, p) {
+  const f = p.from, t = p.to, r2 = v => Math.round(Number(v || 0) * 100) / 100;
+  const base = { title: REP_INDEX[key][1], sub: `${f} ← ${t} • من فواتير Apex` };
+  await stLoadCfg().catch(() => {});
+  const heavy = ["local:x_decision", "local:x_price", "local:x_items", "local:x_hours"].includes(key);
+  if (heavy && (new Date(t) - new Date(f)) / 864e5 > 120) throw new Error("أقصى فترة لهذا التقرير 120 يوم — اختر فترة أقصر");
+  if (heavy) {
+    const D = stBuild(await stFetchData(f, t), f, t);
+    if (!D.stores.length) return Object.assign(base, { summary: "لا توجد مبيعات متاجر في هذه الفترة", tables: [] });
+    if (key === "local:x_decision") {
+      const rows = D.stores.map(c => { const v = stVerdict(c); return [c.name, c.n, r2(c.sales), r2(c.n ? c.sales / c.n : 0), c.markup == null ? "—" : r2(c.markup) + "%", c.comm ? c.comm + "%" : "—", c.need != null && c.comm ? r2(c.need) + "%" : "—", r2(c.commAmt), r2(c.net), c.gain == null ? "—" : r2(c.gain), v[0], v[2]]; });
+      const lose = D.stores.filter(c => c.gain != null && c.gainPct < -3), noCfg = D.stores.filter(c => !c.comm && !c.fee);
+      return Object.assign(base, { summary: (lose.length ? `⚠ متاجر خاسرة مقابل البيع في المطعم: ${lose.map(c => c.name).join("، ")}` : "✔ لا توجد متاجر خاسرة في هذه الفترة") + (noCfg.length ? ` • أدخل عمولة: ${noCfg.map(c => c.name).join("، ")}` : ""),
+        tables: [lrT("المتاجر", ["المتجر", "الطلبات", "المبيعات", "متوسط الطلب", "متوسط زيادة السعر", "العمولة", "الزيادة المطلوبة", "العمولة التقديرية", "الصافي", "الربح / الخسارة", "القرار", "التوصية"], [false, true, true, true, false, false, false, true, true, true, false, false], rows)] });
+    }
+    if (key === "local:x_price") {
+      return Object.assign(base, { summary: "الأحمر = سعر المتجر بعد خصم العمولة أقل من سعر المطعم (يُنصح برفعه إلى السعر المقترح)",
+        tables: D.stores.map(c => { const need = c.need || 0; return lrT(`${c.name} — عمولة ${c.comm || 0}%`, ["الصنف", "الكمية", "سعر المتجر", "سعر المطعم", "الفرق", "نسبة الزيادة", "بعد العمولة", "الحالة", "السعر المقترح"], [false, true, true, true, true, false, true, false, true],
+          c.items.filter(i => i.rest != null).sort((a, b) => a.pct - b.pct).map(i => { const after = i.price * (1 - c.comm / 100), ok = after >= i.rest;
+            return [i.name, r2(i.q), r2(i.price), r2(i.rest), r2(i.diff), r2(i.pct) + "%", r2(after), !c.comm ? "—" : ok ? "يغطي العمولة" : "ارفع السعر", !c.comm || ok ? "" : Math.ceil(i.rest * (1 + need / 100))]; })); }) });
+    }
+    if (key === "local:x_items") {
+      const tabs = [];
+      D.stores.forEach(c => { const L = c.items.slice().sort((a, b) => b.q - a.q);
+        tabs.push(lrT(`${c.name} — الأعلى مبيعاً`, ["الصنف", "الكمية", "المبيعات", "حصته من المتجر"], [false, true, true, false], L.slice(0, 15).map(i => [i.name, r2(i.q), r2(i.v), (c.sales ? r2(i.v / c.sales * 100) : 0) + "%"])));
+        tabs.push(lrT(`${c.name} — الأقل مبيعاً`, ["الصنف", "الكمية", "المبيعات"], [false, true, true], L.slice(-10).reverse().map(i => [i.name, r2(i.q), r2(i.v)]))); });
+      return Object.assign(base, { summary: "ركّز العروض والصور على الأعلى مبيعاً، وراجع الأصناف الأقل مبيعاً (إيقافها في المتجر أو تحسين سعرها/صورتها)", tables: tabs });
+    }
+    if (key === "local:x_hours") {
+      const days = await stFetchData(f, t), H = {};
+      days.forEach(d => (((d.data || {}).inv) || []).forEach(v => { const c = String(v.ch || "").trim(); if (!c || stDirect(c)) return;
+        const h = parseInt(String(v.t || "").slice(0, 2), 10); if (isNaN(h)) return; const x = (H[h] = H[h] || {}); const y = (x[c] = x[c] || [0, 0]); y[0]++; y[1] += n2(v.n); }));
+      const names = D.stores.map(c => c.name);
+      const rows = Object.keys(H).map(Number).sort((a, b) => ((a + 18) % 24) - ((b + 18) % 24)).map(h => [String(h).padStart(2, "0") + ":00", ...names.flatMap(n => { const y = H[h][n] || [0, 0]; return [y[0], r2(y[1])]; }), names.reduce((s, n) => s + ((H[h][n] || [0])[0]), 0)]);
+      const peak = rows.slice().sort((a, b) => b[b.length - 1] - a[a.length - 1])[0];
+      return Object.assign(base, { summary: peak ? `ذروة طلبات المتاجر الساعة ${peak[0]} (${peak[peak.length - 1]} طلب في الفترة)` : "",
+        tables: [lrT("الطلبات حسب الساعة", ["الساعة", ...names.flatMap(n => [n + " طلبات", n + " مبيعات"]), "إجمالي الطلبات"], [false, ...names.flatMap(() => [true, true]), true], rows)] });
+    }
+  }
+  // التقارير الخفيفة: من الملخص اليومي
+  const sums = await all(() => sb.from("apex_daily").select("day,summary").gte("day", f).lte("day", t).order("day"));
+  const stores = new Set(), byM = {}, byW = {}, wdays = {};
+  sums.forEach(r => { const s0 = apFix(r.summary || {}), m = String(r.day).slice(0, 7), w = new Date(r.day + "T12:00:00").getDay();
+    wdays[w] = (wdays[w] || 0) + 1;
+    Object.entries(s0.chan || {}).forEach(([k, v]) => { const n = lrNum(Array.isArray(v) ? v[0] : 0), a = lrNum(Array.isArray(v) ? v[1] : v), key0 = stDirect(k) ? "__dir" : k.trim();
+      if (key0 !== "__dir") stores.add(key0);
+      const M = (byM[m] = byM[m] || {}), X = (M[key0] = M[key0] || [0, 0]); X[0] += n; X[1] += a;
+      const W = (byW[w] = byW[w] || {}), Y = (W[key0] = W[key0] || [0, 0]); Y[0] += n; Y[1] += a; }); });
+  const names = [...stores].sort((a, b) => Object.values(byM).reduce((s, M) => s + ((M[b] || [0, 0])[1]), 0) - Object.values(byM).reduce((s, M) => s + ((M[a] || [0, 0])[1]), 0));
+  if (!names.length) return Object.assign(base, { summary: "لا توجد مبيعات متاجر في هذه الفترة", tables: [] });
+  const months = Object.keys(byM).sort();
+  if (key === "local:x_monthly") {
+    const rows = months.map(m => { const M = byM[m], st = names.reduce((s, n) => s + ((M[n] || [0, 0])[1]), 0), dir = (M.__dir || [0, 0])[1];
+      return [m, ...names.map(n => r2((M[n] || [0, 0])[1])), r2(st), r2(dir), (st + dir ? r2(st / (st + dir) * 100) : 0) + "%"]; });
+    const first = rows[0], last = rows[rows.length - 1];
+    return Object.assign(base, { summary: rows.length > 1 ? `مبيعات المتاجر: ${fmt(first[names.length + 1])} في ${first[0]} ← ${fmt(last[names.length + 1])} في ${last[0]}` : "",
+      tables: [lrT("المبيعات شهرياً", ["الشهر", ...names, "إجمالي المتاجر", "المطعم المباشر", "حصة المتاجر"], [false, ...names.map(() => true), true, true, false], rows)] });
+  }
+  if (key === "local:x_profit") {
+    const tabs = names.map(n => { const c = stCfg[n] || {}, cm = n2(c.commission), fe = n2(c.fixed_fee);
+      return lrT(`${n} — عمولة ${cm}%${fe ? " + " + fe + " لكل طلب" : ""}`, ["الشهر", "الطلبات", "المبيعات", "العمولة", "الصافي", "الصافي لكل طلب"], [false, true, true, true, true, true],
+        months.map(m => { const X = byM[m][n] || [0, 0], com = X[1] * cm / 100 + X[0] * fe; return [m, X[0], r2(X[1]), r2(com), r2(X[1] - com), r2(X[0] ? (X[1] - com) / X[0] : 0)]; })); });
+    const totS = names.reduce((s, n) => s + months.reduce((x, m) => x + ((byM[m][n] || [0, 0])[1]), 0), 0);
+    const totC = names.reduce((s, n) => { const c = stCfg[n] || {}; return s + months.reduce((x, m) => { const X = byM[m][n] || [0, 0]; return x + X[1] * n2(c.commission) / 100 + X[0] * n2(c.fixed_fee); }, 0); }, 0);
+    return Object.assign(base, { summary: `إجمالي مبيعات المتاجر ${fmt(totS)} — العمولات ${fmt(totC)} (${totS ? r2(totC / totS * 100) : 0}%) — الصافي ${fmt(totS - totC)}`, tables: tabs });
+  }
+  if (key === "local:x_weekday") {
+    const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    const rows = [6, 0, 1, 2, 3, 4, 5].filter(w => wdays[w]).map(w => [WD[w], wdays[w], ...names.flatMap(n => { const Y = (byW[w] || {})[n] || [0, 0]; return [r2(Y[0] / wdays[w]), r2(Y[1] / wdays[w])]; })]);
+    return Object.assign(base, { summary: "المتوسط لكل يوم — استخدمه لتوقيت عروض المتاجر في الأيام الضعيفة",
+      tables: [lrT("متوسط اليوم", ["اليوم", "عدد الأيام", ...names.flatMap(n => [n + " طلبات", n + " مبيعات"])], [false, true, ...names.flatMap(() => [true, true])], rows)] });
+  }
+  throw new Error("تقرير غير معروف");
+}
+
 // =====================================================================
 //  🗄 أرشيف القيود اليومية (مع مرفقات PDF) — مسجل في الموقع أو مقروء من Apex
 // =====================================================================
@@ -2059,13 +2181,13 @@ function table(head, rows, numCols) {
 let view = "total", catalog = null, sessionToken = "", myEmail = "";
 function toast(msg, ms = 3500) { const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), ms); }
 // ----- القوائم: صف رئيسي + صف فرعي لكل مجموعة -----
-const navGroupOf = v => { const b = document.querySelector(`#subtabs button[data-v="${v}"]`) || document.querySelector(`#tabs button[data-v="${v}"]`); return b ? b.dataset.g : ""; };
-const navViews = g => [...document.querySelectorAll(`#tabs button[data-g="${g}"], #subtabs button[data-g="${g}"]`)].map(b => b.dataset.v);
+const navGroupOf = v => { const b = document.querySelector(`#subtabs button[data-v="${v}"], #subtabs3 button[data-v="${v}"]`) || document.querySelector(`#tabs button[data-v="${v}"]`); return b ? b.dataset.g : ""; };
+const navViews = g => [...document.querySelectorAll(`#tabs button[data-g="${g}"], #subtabs button[data-g="${g}"], #subtabs3 button[data-g="${g}"]`)].map(b => b.dataset.v);
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
   const g = b.dataset.g, first = [b.dataset.v, ...navViews(g)].find(v => canView(v));
   if (first) showView(first);
 });
-document.querySelectorAll("#subtabs button").forEach(b => b.onclick = () => showView(b.dataset.v));
+document.querySelectorAll("#subtabs button, #subtabs3 button").forEach(b => b.onclick = () => showView(b.dataset.v));
 function navSync(v) {
   const g = navGroupOf(v);
   document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x.dataset.g === g));
@@ -2075,6 +2197,9 @@ function navSync(v) {
     x.classList.toggle("hidden", !mine); x.classList.toggle("on", x.dataset.v === v); if (mine) n++;
   });
   $("subtabs").classList.toggle("hidden", n < 2);
+  let n3 = 0;
+  document.querySelectorAll("#subtabs3 button").forEach(x => { const mine = x.dataset.g === g && canView(x.dataset.v); x.classList.toggle("hidden", !mine); x.classList.toggle("on", x.dataset.v === v); if (mine) n3++; });
+  $("subtabs3").classList.toggle("hidden", !n3);
   const on = document.querySelector("#tabs button.on");
   if (on && on.scrollIntoView) try { on.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
 }
@@ -2639,7 +2764,7 @@ function reportHtml(res, ctx = {}) {
   (res.tables || []).forEach((t, ti) => {
     if (t.title) h += `<h3 style="margin:14px 0 6px">${esc(t.title)} <span class="tag">${t.rows.length}</span></h3>`;
     if (!t.rows.length) { h += '<div class="empty">لا توجد بيانات</div>'; return; }
-    const wide = t.cols.map((c, i) => !t.num[i] && /البيان|الأصناف|الحساب|البند|ملاحظ|السبب/.test(c));
+    const wide = t.cols.map((c, i) => !t.num[i] && /البيان|الأصناف|الحساب|البند|ملاحظ|السبب|التوصية/.test(c));
     h += `<div class="rep-wrap"><table class="rep"><tr>${t.cols.map((c, i) => `<th${t.num[i] ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr>`;
     t.rows.forEach((r, i) => {
       const st = (t.styles && t.styles[i]) || "", key = t.keys && t.keys[i];
@@ -2721,6 +2846,8 @@ function xlBuildSheet(res) {
   const cellS = (c, row, s, st) => `<c r="${xlCol(c)}${row}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${xlEsc(s)}</t></is></c>`;
   const cellN = (c, row, n, st) => `<c r="${xlCol(c)}${row}" s="${st}"><v>${n}</v></c>`;
   const line = (text, st, ht) => { r++; rows.push(`<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ""}>${cellS(0, r, text, st)}</row>`); merges.push(`A${r}:${xlCol(nCols - 1)}${r}`); };
+  line("مطاعم غاوي سمك للمأكولات البحرية • GHAWI SAMAK FOR SEAFOOD", 6, 24);
+  line("الرياض – الدار البيضاء – شارع بن حجر – مقابل مسجد منيرة • 0537433883 • Ghawi.Samak@Gmail.Com • س.ت 1009085698", 5);
   line(res.title || "تقرير", 4, 28);
   const sub = [res.sub, res.generated_at].filter(Boolean).join(" • ");
   if (sub) line(sub, 5);
@@ -2788,6 +2915,11 @@ function exportCsv(res) { // الاسم القديم محفوظ — كل أزر�
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch (e) { console.error(e); toast("تعذر إنشاء ملف Excel: " + e.message, 5000); }
 }
+// ترويسة المطعم (أعلى وأسفل كل تقرير مطبوع / PDF) — ملفات assets بجانب index.html
+let LH_TOP = new URL("assets/lh_top.jpg", location.href).href, LH_BOT = new URL("assets/lh_bottom.jpg", location.href).href;
+// تُحمّل مسبقاً كصور مضمنة حتى تظهر في نافذة الطباعة دائماً
+(async () => { try { const d = async u => { const b = await (await fetch(u)).blob(); return await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); };
+  const [a, b] = await Promise.all([d(LH_TOP), d(LH_BOT)]); LH_TOP = a; LH_BOT = b; } catch (e) {} })();
 function printReport(res) {
   res = biRes(res);
   const w = window.open("", "_blank");
@@ -2798,9 +2930,10 @@ function printReport(res) {
     .rep-sum{padding:6px 10px;background:#f1f4f8;border-radius:6px;font-weight:700;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:12px}
     th,td{border:1px solid #ccd5df;padding:4px 6px;text-align:right}td.n,th.n{direction:ltr;text-align:left}tr.h td{background:#eef2f7;font-weight:800}
     tr.t td{font-weight:800}tr.g td{font-weight:800;background:#e8f0fb}.tag{display:none}h3{font-size:14px;margin:12px 0 4px}
-    .foot{margin-top:14px;color:#777;font-size:11px}</style></head><body><div style="font-weight:800;font-size:15px">🐟 مطعم غاوي سمك</div>${body}
-    <div class="foot">طُبع من موقع المدراء ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false })}</div>
-    <script>setTimeout(()=>{print()},300)<\/script></body></html>`);
+    .foot{margin-top:6px;color:#777;font-size:10px;text-align:center}.lh{width:100%;display:block}.lh-t{margin:-6px 0 10px}.lh-b{margin-top:18px;page-break-inside:avoid}
+    @page{margin:10mm}.t{color:#24339A}th{background:#eef1fb;color:#24339A}</style></head><body><img class="lh lh-t" src="${LH_TOP}" alt="مطاعم غاوي سمك">${body}
+    <img class="lh lh-b" src="${LH_BOT}" alt=""><div class="foot">طُبع من موقع المدراء ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false })}</div>
+    <script>Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>print(),250))<\/script></body></html>`);
   w.document.close();
 }
 function mountReport(el, res, ctx = {}) {
@@ -3302,7 +3435,9 @@ function apxSupList() {
 // الرصيد = كشف حساب المورد في Apex: موجب = دائن (مستحق للمورد) • سالب = مدين (دفعنا له أكثر)
 // «المورد النقدي» يُسجل فيه الشراء النقدي فقط (رصيده في Apex صفر) فلا يدخل في المجاميع
 const apxCash = x => /نقد/.test(String(x.name || ""));
-const apxBal = x => apxCash(x) ? 0 : n2(x.ledger_balance);
+// الموردون ذوو الرصيد المدين في كشف المورد: الرصيد الصحيح من الحسابات العامة (قيود Apex على حساب المورد)
+const apxGl = x => n2(x.ledger_balance) < 0 && x.gl_balance !== null && x.gl_balance !== undefined;
+const apxBal = x => apxCash(x) ? 0 : apxGl(x) ? n2(x.gl_balance) : n2(x.ledger_balance);
 const apxSide = v => Math.abs(v) < 0.01 ? "" : v > 0 ? "دائن" : "مدين";
 function renderApexSuppliers() {
   if (!apxSup) return;
@@ -3320,7 +3455,7 @@ function renderApexSuppliers() {
     L.map(x => { const b = apxBal(x), cash = apxCash(x);
       return `<tr${cash ? ' class="off"' : ""}><td><b>${esc(x.name)}</b>${cash ? '<div class="note" style="margin:0">مورد نقدي — لا يُحتسب</div>' : ""}</td><td class="n hm">${esc(x.phone || "")}</td><td class="n">${fmt(x.purchases)}<div class="note" style="margin:0">${x.purchases_count || 0} فاتورة</div></td><td class="n hm">${fmt(x.returns)}</td>
       <td class="n hm">${fmt(x.paid)}</td><td class="n hm">${fmt(x.payments)}</td>
-      <td class="n"><b style="color:${b > 0.009 ? "var(--red)" : b < -0.009 ? "var(--green)" : "inherit"}">${fmt(Math.abs(b))}</b></td><td>${apxSide(b) ? `<span class="tag ${b > 0 ? "red" : "green"}">${apxSide(b)}</span>` : ""}</td><td class="n hm">${esc(x.last_purchase || "")}</td></tr>`; }).join("") + "</table>"
+      <td class="n"><b style="color:${b > 0.009 ? "var(--red)" : b < -0.009 ? "var(--green)" : "inherit"}">${fmt(Math.abs(b))}</b>${apxGl(x) ? `<div class="note" style="margin:0" title="كشف المورد يقول مدين ${fmt(Math.abs(n2(x.ledger_balance)))} — المعتمد رصيد الحسابات العامة${x.acc_code ? " (حساب " + esc(x.acc_code) + ")" : ""}">📒 من الحسابات العامة</div>` : ""}</td><td>${apxSide(b) ? `<span class="tag ${b > 0 ? "red" : "green"}">${apxSide(b)}</span>` : ""}</td><td class="n hm">${esc(x.last_purchase || "")}</td></tr>`; }).join("") + "</table>"
     : '<div class="empty">لا توجد نتائج</div>';
   const top = Lc.filter(x => apxBal(x) > 0).sort((a, b) => apxBal(b) - apxBal(a)).slice(0, 10);
   draw("apxSupCh", { type: "bar", data: { labels: top.map(x => x.name), datasets: [{ label: "المستحق", data: top.map(apxBal), backgroundColor: "#c0504d", borderRadius: 6 }] },
@@ -6431,7 +6566,7 @@ const PERM_TREE = [
 ];
 const PERM_INDEX = {}; PERM_TREE.forEach(([g, items]) => items.forEach(x => PERM_INDEX[x[0]] = x));
 // الشاشة ← المفاتيح التي تفتحها في النظام الجديد
-const VIEW_REQ = { jarch: ["v.acc"], stores: ["v.apex", "v.total"], inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
+const VIEW_REQ = { jarch: ["v.acc"], stores: ["v.apex", "v.total"], rep_stores: ["v.apex", "v.total"], inv: ["inv.pr", "inv.count"], cuwa: ["v.customers"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], bankfind: ["bank.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankimp: ["bank.import"] };
 const isV2 = () => (me.perms || []).includes("_v2");
 // تحويل صلاحيات مستخدم قديم إلى مفاتيح النظام الجديد (لتعبئة النموذج)
 function permsToV2(perms) {
@@ -6473,7 +6608,10 @@ const REP_GROUP = {
   rep_menu: ["local:abc", "local:movers", "sales:ItemSales", "sales:SingleItem", "sales:CategorySales", "sales:ReturnedItems", "sales:MaterialUsage", "stock.fish", "stock.materials"],
   rep_acc: ["local:profit", "local:expmonth", "acc.income", "acc.balance", "acc.trial", "acc.ledger", "acc.journal", "acc.vat", "sales:Expenses"],
   rep_sup: ["local:purch", "sales:Purchases", "sales:MaterialUsage"],
-  rep_cus: ["local:delivery", "sales:TopCustomers", "sales:Discounts"]
+  rep_cus: ["local:delivery", "sales:TopCustomers", "sales:Discounts"],
+  rep_stores: ["local:x_decision", "local:x_price", "local:x_profit", "local:x_monthly", "local:x_items", "local:x_weekday", "local:x_hours", "local:delivery"],
+  rep_wa: ["local:wa_daily", "local:wa_customers", "local:wa_hours", "local:wa_status"],
+  rep_zid: ["local:zid_daily", "local:zid_hours", "local:zid_status"]
 };
 let rcFilter = "rep_sales";
 const LOCAL_REPORTS = [
@@ -6486,7 +6624,21 @@ const LOCAL_REPORTS = [
   ["local:profit", "💹 صافي النقدية اليومي", "المبيعات (البرنامجين) − مصروفات الدفتر ومصروفات البرنامج لكل يوم ونسبة المصروفات", "month"],
   ["local:expmonth", "🧾 المصروفات حسب القسم شهرياً", "من دفتر المطعم: كم صُرف على كل قسم في كل شهر", "year"],
   ["local:purch", "🛒 المشتريات اليومية من الدفتر", "مشتريات الأسماك والخضار والمواد والموردين من دفتر المطعم حسب البيان/المورد", "month"],
-  ["local:delivery", "🛵 القنوات وشركات التوصيل", "حصة كل قناة (محلي/سفري/هنجر/كيتا/جاهز...) من المبيعات في البرنامجين", "month"]
+  ["local:delivery", "🛵 القنوات وشركات التوصيل", "حصة كل قناة (محلي/سفري/هنجر/كيتا/جاهز...) من المبيعات في البرنامجين", "month"],
+  ["local:x_decision", "🧭 قرار المتاجر: الاستمرار أم رفع الأسعار أم الإيقاف", "لكل متجر: المبيعات، متوسط زيادة السعر، العمولة، الصافي، الربح/الخسارة مقابل البيع في المطعم والتوصية", "month"],
+  ["local:x_price", "💲 فجوة الأسعار وتغطية العمولة (لكل صنف)", "سعر كل صنف في كل متجر مقابل المطعم، وهل يغطي العمولة، والسعر المقترح", "month"],
+  ["local:x_profit", "💹 ربحية المتاجر بعد العمولة شهرياً", "المبيعات والعمولة والصافي لكل متجر في كل شهر مقابل مبيعات المطعم المباشرة", "year"],
+  ["local:x_monthly", "📈 مبيعات المتاجر شهرياً وحصتها", "اتجاه مبيعات كل متجر شهراً بشهر وحصة المتاجر من إجمالي المبيعات", "year"],
+  ["local:x_items", "🔝 الأصناف الأعلى والأقل مبيعاً في كل متجر", "أكثر 15 صنفاً وأقل 10 أصناف في كل متجر — للتركيز في العروض أو حذف الأصناف الضعيفة", "month"],
+  ["local:x_weekday", "📆 المتاجر حسب أيام الأسبوع", "متوسط مبيعات وطلبات كل متجر في كل يوم من أيام الأسبوع — لتوقيت العروض", "quarter"],
+  ["local:x_hours", "⏰ ساعات ذروة طلبات المتاجر", "عدد طلبات ومبيعات كل متجر في كل ساعة — لتجهيز المطبخ والمناديب", "month"],
+  ["local:wa_daily", "📅 طلبات واتساب يومياً", "عدد الطلبات وقيمتها ومتوسطها لكل يوم، وكم منها سُجل في الكاشير", "month"],
+  ["local:wa_customers", "👥 عملاء واتساب: الأكثر طلباً ونسبة التكرار", "من يطلب أكثر، وكم عميل عاد للطلب مرة أخرى — لاستهداف العروض", "quarter"],
+  ["local:wa_hours", "⏰ أوقات طلبات واتساب", "الطلبات حسب الساعة وحسب أيام الأسبوع", "month"],
+  ["local:wa_status", "⚠ حالة طلبات واتساب والأخطاء", "الطلبات حسب الحالة، والطلبات التي فشل تسجيلها مع السبب", "month"],
+  ["local:zid_daily", "📅 طلبات متجر زد يومياً", "عدد طلبات زد يومياً وقيمتها وكم سُجل منها في الكاشير", "month"],
+  ["local:zid_hours", "⏰ أوقات طلبات زد", "الطلبات حسب الساعة وحسب أيام الأسبوع", "month"],
+  ["local:zid_status", "⚠ حالة طلبات زد والأخطاء", "الطلبات حسب حالتها في زد وفي الكاشير، والأخطاء", "month"]
 ];
 LOCAL_REPORTS.forEach(r => REP_INDEX[r[0]] = r);
 if (!REPORTS.some(([g]) => g === "رؤى وتحليلات")) REPORTS.unshift(["رؤى وتحليلات", LOCAL_REPORTS]);
@@ -6552,6 +6704,8 @@ const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعا�
 
 async function localReport(key, p) {
   if (key.startsWith("local:hr_")) return hrLocalReport(key, p);
+  if (key.startsWith("local:x_")) return extLocalReport(key, p);
+  if (key.startsWith("local:wa_") || key.startsWith("local:zid_")) return chanOrdersReport(key, p);
   const f = p.from, t = p.to, r2 = v => Math.round(Number(v || 0) * 100) / 100;
   const base = { title: REP_INDEX[key][1], sub: `${f} ← ${t} • محسوب من بيانات الموقع (غاوي سمك + Apex + دفتر المطعم)` };
   if (key === "local:compare") {
@@ -7832,13 +7986,13 @@ const WEB_PERMS = [
   ["web.accounts", "📒 الحسابات والمصروفات"], ["web.social", "🎯 المنصات"], ["web.screens", "📺 شاشات العرض"], ["web.online", "🌐 الطلب أونلاين"]];
 // الشاشة ← الصلاحيات التي تفتحها
 const VIEW_PERMS = { reports: ["web.sales"], center: ["web.sales"], track: ["web.sales"], products: ["web.menu"], offers: ["web.customers"], customers: ["web.customers"], suppliers: ["web.suppliers"],
-  stock: ["web.stock"], acc: ["web.accounts"], jarch: ["web.accounts"], stores: ["web.sales"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
+  stock: ["web.stock"], acc: ["web.accounts"], jarch: ["web.accounts"], stores: ["web.sales"], rep_stores: ["web.sales"], expense: ["web.accounts"], hr: ["web.hr"], inv: ["web.purchase", "web.count"], social: ["web.social"], screens: ["web.screens"], apex: ["web.sales"], total: ["web.sales"], log: ["*"], online: ["web.online"], rep_sales: ["web.sales"], rep_menu: ["web.sales", "web.stock"], rep_acc: ["web.accounts"], rep_sup: ["web.suppliers"], rep_cus: ["web.customers"], cuwa: ["web.customers"], rep_hr: ["web.hr"], branch: ["branch.view"], branchrep: ["branch.view"], branchfind: ["branch.view"], branchimp: ["branch.import"], bank: ["bank.view"], bankrep: ["bank.view"], bankfind: ["bank.view"], bankimp: ["bank.import"] };
 let me = { role: "owner", perms: [] };
 const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
 const canView = v => {
   if (isOwner()) return true;
-  if (["admin", "wa", "zid"].includes(v)) return false;
+  if (["admin", "wa", "zid", "rep_wa", "rep_zid"].includes(v)) return false;
   if (isV2()) { if (v === "log") return true; return (VIEW_REQ[v] || ["v." + v]).some(k => me.perms.includes(k)); }
   return (VIEW_PERMS[v] || []).some(canWeb);
 };
