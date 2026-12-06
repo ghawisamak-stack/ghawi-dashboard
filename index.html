@@ -1472,7 +1472,7 @@ function stBuild(days, f, t) {
   Object.values(items).forEach(I => { const R = ref[I.name]; I.nvar = Object.keys(I.vars).length;
     I.price = I.q ? I.v / I.q : 0;                       // متوسط سعر الفاتورة في Apex
     I.list = I.lq ? I.lv / I.lq : null;                  // سعر قائمة المتجر في Apex
-    const cf = stC(I.store); I.plat = cf.base === "invoice" || I.list == null ? I.price : I.list; // سعر المنصة الذي تُحسب عليه العمولة
+    I.plat = I.price; // (7.9) سعر المنصة = متوسط سعر البيع الفعلي في فواتير Apex لهذا المتجر — العمولة تُحسب عليه
     I.rest = I.bq ? I.bv / I.bq : (R && R.q ? R.v / R.q : null); // سعر المطعم: من قائمة Apex وإلا متوسط البيع المباشر
     I.diff = I.rest != null ? I.plat - I.rest : null; I.pct = I.rest ? (I.plat / I.rest - 1) * 100 : null; I.equiv = I.rest != null ? I.q * I.rest : null;
     I.gap = I.list != null ? I.price - I.list : null; });
@@ -1530,7 +1530,7 @@ function stRender() {
       <td class="n" style="color:${c.markup == null ? "inherit" : c.markup >= (c.need || 0) ? "var(--green)" : "var(--red)"}">${stPct(c.markup)}</td><td class="n">${c.comm ? c.comm + "%" : "—"}${c.fee ? " + " + fmt(c.fee) : ""}${c.deliv ? `<div class="note" style="margin:0">🛵 ${fmt(c.deliv)} × ${c.freePct}%</div>` : ""}</td><td class="n">${c.need != null && (c.comm || c.deliv) ? "+" + c.need.toFixed(1) + "%" : "—"}</td>
       <td class="n">${fmt(c.commAmt)}</td><td class="n">${fmt(c.delivAmt)}</td><td class="n">${fmt(c.net)}</td><td class="n">${fmt(c.restAll)}</td><td class="n" style="font-weight:700;color:${c.gain == null ? "inherit" : c.gain >= 0 ? "var(--green)" : "var(--red)"}">${c.gain == null ? "—" : fmt(c.gain) + " (" + stPct(c.gainPct) + ")"}</td>
       <td title="${esc(vn)}"><span class="tag ${vc}">${vt}</span><div class="note" style="margin:2px 0 0;max-width:260px">${esc(vn)}</div></td></tr>`; }).join("")}</table></div>
-    <p class="note">• العمولة تُحسب على <b>سعر المنصة</b> (قائمة أسعار المتجر في Apex = السعر في التطبيق) وليس على سعر المطعم — لو صنف ليس في القائمة يُحسب بسعر فاتورة Apex. • «التوصيل على المطعم» = تكلفة التوصيل لكل طلب × نسبة الطلبات بتوصيل مجاني (من «⚙ عمولات المتاجر»). • «الزيادة المطلوبة» = أقل زيادة على سعر المطعم تغطي العمولة + الرسوم + التوصيل. • الربح/الخسارة = الصافي الواصل ناقص قيمة نفس الكميات بأسعار المطعم. • عمود «+x عن Apex» يعني أن أسعار المنصة أعلى مما سُجّل في فواتير Apex (راجع «💲 أسعار المتاجر»).</p></div>
+    <p class="note">• <b>سعر المنصة</b> = سعر البيع الفعلي للصنف في فواتير Apex لهذا المتجر، والعمولة تُحسب عليه وليس على سعر المطعم. • <b>سعر المطعم</b> = سعر الصنف في Apex (سعر البيع الأساسي)، وإن لم يوجد فمتوسط بيعه المباشر في المطعم. • «التوصيل على المطعم» = تكلفة التوصيل لكل طلب × نسبة الطلبات بتوصيل مجاني (من «⚙ عمولات المتاجر»). • «الزيادة المطلوبة» = أقل زيادة على سعر المطعم تغطي العمولة + الرسوم + التوصيل. • الربح/الخسارة = الصافي الواصل ناقص قيمة نفس الكميات بأسعار المطعم. • عمود «+x عن Apex» يعني أن أسعار المنصة أعلى مما سُجّل في فواتير Apex (راجع «💲 أسعار المتاجر»).</p></div>
   <div class="grid" style="margin-top:12px"><div class="card"><h2>حصة كل متجر من مبيعات المتاجر</h2><div class="chart tall"><canvas id="stChShare"></canvas></div></div>
     <div class="card"><h2>المبيعات اليومية لكل متجر</h2><div class="chart tall"><canvas id="stChDays"></canvas></div></div></div>
   <div class="card" style="margin-top:12px"><h2>🔎 تفاصيل متجر: <select class="fld" id="stPick" style="width:auto;display:inline-block">${opts}</select></h2>
@@ -1570,17 +1570,17 @@ function stItems() {
   $("stSKpis").innerHTML = `<div class="kpi main"><div class="l">${esc(S.name)}</div><div class="v">${fmt(S.sales)}</div></div><div class="kpi"><div class="l">الطلبات</div><div class="v">${S.n}</div></div>
     <div class="kpi"><div class="l">الأصناف</div><div class="v">${S.items.length}</div></div><div class="kpi"><div class="l">متوسط زيادة السعر</div><div class="v">${stPct(S.markup)}</div></div>
     <div class="kpi"><div class="l">العمولة + التوصيل</div><div class="v">${fmt(S.cost)}</div></div><div class="kpi"><div class="l">القرار</div><div class="v"><span class="tag ${vc}">${vt}</span></div></div>`;
-  $("stItems").innerHTML = L.length ? `<table><tr><th>الصنف</th><th class="hm">المجموعة</th><th>الكمية</th><th>المبيعات (Apex)</th><th>سعر الفاتورة</th><th>سعر المنصة</th><th>سعر المطعم</th><th>الفرق</th><th>نسبة الزيادة</th><th>بعد العمولة والتوصيل</th><th>الحالة</th></tr>` +
+  $("stItems").innerHTML = L.length ? `<table><tr><th>الصنف</th><th class="hm">المجموعة</th><th>الكمية</th><th>المبيعات (Apex)</th><th>سعر المنصة (فاتورة Apex)</th><th>قائمة المتجر في Apex</th><th>سعر المطعم</th><th>الفرق</th><th>نسبة الزيادة</th><th>بعد العمولة والتوصيل</th><th>الحالة</th></tr>` +
     L.map(i => { const after = i.plat * (1 - S.comm / 100) - (i.rest || i.plat) * S.k, ok = i.rest == null ? null : after >= i.rest;
       return `<tr><td><b>${esc(i.name)}</b>${i.nvar > 1 ? ` <span class="tag" title="${esc(Object.keys(i.vars).join("، "))}">×${i.nvar}</span>` : ""}</td><td class="hm">${esc(i.cat)}</td><td class="n">${+i.q.toFixed(2)}</td><td class="n">${fmt(i.v)}</td><td class="n">${fmt(i.price)}</td>
-      <td class="n">${i.list == null ? '<span class="note" title="ليس في قائمة المتجر — يُحسب بسعر الفاتورة">' + fmt(i.plat) + "*</span>" : fmt(i.list)}${i.gap != null && Math.abs(i.gap) >= 0.5 ? `<div class="note" style="margin:0;color:var(--amber,#b7791f)">الفاتورة ${i.gap > 0 ? "+" : ""}${fmt(i.gap)}</div>` : ""}</td><td class="n">${i.rest == null ? "—" : fmt(i.rest)}</td>
+      <td class="n">${i.list == null ? '<span class="note">—</span>' : fmt(i.list)}${i.gap != null && Math.abs(i.gap) >= 0.5 ? `<div class="note" style="margin:0;color:var(--amber,#b7791f)">≠ الفاتورة ${i.gap > 0 ? "+" : ""}${fmt(i.gap)}</div>` : ""}</td><td class="n">${i.rest == null ? "—" : fmt(i.rest)}</td>
       <td class="n">${i.diff == null ? "—" : fmt(i.diff)}</td><td class="n" style="color:${i.pct == null ? "inherit" : i.pct >= need ? "var(--green)" : "var(--red)"}">${stPct(i.pct)}</td><td class="n">${S.comm ? fmt(after) : "—"}</td>
       <td>${ok == null || !(S.comm || S.deliv) ? "" : ok ? '<span class="tag green">يغطي التكاليف</span>' : `<span class="tag red">ارفع إلى ${fmt(Math.ceil(i.rest * (1 + need / 100)))}</span>`}</td></tr>`; }).join("") + "</table>"
     : '<div class="empty">لا توجد أصناف</div>';
 }
 function stItemsReport() {
   const { S, L } = stItemList();
-  return repFromRows("المتاجر الإلكترونية — " + S.name, `${stData.f} ← ${stData.t} • ${$("stView").selectedOptions[0].textContent}`, ["الصنف", "المجموعة", "الكمية", "المبيعات (Apex)", "سعر الفاتورة", "سعر المنصة", "سعر المطعم", "الفرق", "نسبة الزيادة %", "بعد العمولة والتوصيل"],
+  return repFromRows("المتاجر الإلكترونية — " + S.name, `${stData.f} ← ${stData.t} • ${$("stView").selectedOptions[0].textContent}`, ["الصنف", "المجموعة", "الكمية", "المبيعات (Apex)", "سعر المنصة (الفاتورة)", "سعر المنصة المستخدم", "سعر المطعم", "الفرق", "نسبة الزيادة %", "بعد العمولة والتوصيل"],
     L.map(i => [i.name, i.cat, +i.q.toFixed(2), +i.v.toFixed(2), +i.price.toFixed(2), +i.plat.toFixed(2), i.rest == null ? "" : +i.rest.toFixed(2), i.diff == null ? "" : +i.diff.toFixed(2), i.pct == null ? "" : +i.pct.toFixed(1), +(i.plat * (1 - S.comm / 100) - (i.rest || i.plat) * S.k).toFixed(2)]), [2, 3, 4, 5, 6, 7, 8, 9]);
 }
 function stMatrixData() {
@@ -1610,15 +1610,15 @@ async function stSettings() {
   if (!ok) { toast("⚠ شغّل ملف SQL رقم 25 في Supabase أولاً", 6000); return; }
   const names = [...new Set([...(stData ? stData.stores.map(c => c.name) : []), ...Object.keys(stCfg)])];
   if (!names.length) { toast("اعرض فترة فيها مبيعات متاجر أولاً"); return; }
-  openDlg("⚙ عمولات المتاجر والتوصيل", `<p class="note" style="margin-top:0">اكتب ما في عقد كل متجر. <b>العمولة تُحسب على سعر المنصة</b> (السعر في التطبيق = قائمة أسعار المتجر في Apex). «تكلفة التوصيل» = ما يخصمه المتجر منك لكل طلب عند عرض التوصيل المجاني (مثلاً 18)، و«% الطلبات» = نسبة الطلبات التي تتحمل فيها التوصيل (100 = كل الطلبات).</p>
-    <table class="mrows"><tr><th>المتجر</th><th style="width:90px">العمولة %</th><th style="width:100px">رسوم / طلب</th><th style="width:100px">🛵 توصيل / طلب</th><th style="width:90px">% الطلبات</th><th style="width:150px">العمولة على</th><th>ملاحظة</th></tr>
+  openDlg("⚙ عمولات المتاجر والتوصيل", `<p class="note" style="margin-top:0">اكتب ما في عقد كل متجر. <b>العمولة تُحسب على سعر المنصة</b> = سعر البيع الفعلي في فواتير Apex لهذا المتجر. «تكلفة التوصيل» = ما يخصمه المتجر منك لكل طلب عند عرض التوصيل المجاني (مثلاً 18)، و«% الطلبات» = نسبة الطلبات التي تتحمل فيها التوصيل (100 = كل الطلبات).</p>
+    <table class="mrows"><tr><th>المتجر</th><th style="width:90px">العمولة %</th><th style="width:100px">رسوم / طلب</th><th style="width:100px">🛵 توصيل / طلب</th><th style="width:90px">% الطلبات</th><th>ملاحظة</th></tr>
     ${names.map((n, i) => { const c = stCfg[n] || {}; return `<tr data-sn="${esc(n)}"><td><b>${esc(n)}</b></td><td><input class="fld s-c" type="number" step="0.1" min="0" max="90" value="${c.commission ?? ""}"></td><td><input class="fld s-f" type="number" step="0.01" min="0" value="${c.fixed_fee ?? ""}"></td>
       <td><input class="fld s-d" type="number" step="0.5" min="0" value="${c.delivery_cost ?? ""}" placeholder="0"></td><td><input class="fld s-p" type="number" step="5" min="0" max="100" value="${c.free_pct ?? 100}"></td>
-      <td><select class="fld s-b"><option value="list"${c.comm_base !== "invoice" ? " selected" : ""}>سعر المنصة (قائمة Apex)</option><option value="invoice"${c.comm_base === "invoice" ? " selected" : ""}>سعر فاتورة Apex</option></select></td><td><input class="fld s-n" value="${esc(c.note || "")}"></td></tr>`; }).join("")}</table>
+      <td><input class="fld s-n" value="${esc(c.note || "")}"></td></tr>`; }).join("")}</table>
     <div class="actions"><button class="btn green" id="ssOk">💾 حفظ</button></div>`);
   $("ssOk").onclick = async () => {
     const rows = [...document.querySelectorAll("[data-sn]")].map(tr => ({ name: tr.dataset.sn, commission: Number(tr.querySelector(".s-c").value || 0), fixed_fee: Number(tr.querySelector(".s-f").value || 0),
-      delivery_cost: Number(tr.querySelector(".s-d").value || 0), free_pct: Math.min(100, Math.max(0, Number(tr.querySelector(".s-p").value === "" ? 100 : tr.querySelector(".s-p").value))), comm_base: tr.querySelector(".s-b").value,
+      delivery_cost: Number(tr.querySelector(".s-d").value || 0), free_pct: Math.min(100, Math.max(0, Number(tr.querySelector(".s-p").value === "" ? 100 : tr.querySelector(".s-p").value))), comm_base: "invoice",
       note: tr.querySelector(".s-n").value.trim(), updated_by: (myEmail || "").toLowerCase(), updated_at: new Date().toISOString() }));
     const { error } = await sb.from("ext_stores").upsert(rows, { onConflict: "name" });
     if (error) { toast(/delivery_cost|free_pct|comm_base/.test(error.message || "") ? "⚠ شغّل ملف SQL رقم 28 في Supabase أولاً (أعمدة التوصيل)" : "⚠ " + error.message, 7000); return; }
@@ -1639,6 +1639,17 @@ async function spLoadInv() {
   try { (await stFetchData(iso(f), iso(t))).forEach(d => (((d.data || {}).inv) || []).forEach(v => { const c = ttKey(v.ch || ""); if (!c || stDirect(v.ch)) return;
     (v.l || []).forEach(l => { const q = n2(l[1]); if (!l[0] || q <= 0) return; const S = M[c] || (M[c] = {}), x = S[ttKey(l[0])] || (S[ttKey(l[0])] = { q: 0, v: 0, min: 1e9, max: 0 }), u = n2(l[2]) / q; x.q += q; x.v += n2(l[2]); x.min = Math.min(x.min, u); x.max = Math.max(x.max, u); }); })); } catch (e) {}
   spInv = M; return M;
+}
+// أي عمود أسعار في Apex يطابق فواتير هذا المتجر؟ (قائمة المتجر itemPrice أو سعر البيع 1..4)
+const SP_SRC = [["price", "قائمة المتجر (شاشة الشركات)"], ["base_price", "سعر البيع 1 (سعر المطعم)"], ["price2", "سعر البيع 2"], ["price3", "سعر البيع 3"], ["price4", "سعر البيع 4"]];
+function spSource(st) {
+  if (!st || !spInv) return null;
+  const rows = spRows.filter(r => r.comp_id === st.comp_id), sc = {}; let n = 0;
+  rows.forEach(r => { const x = spInvOf(r); if (!x || !x.q) return; const a = x.v / x.q; n++;
+    SP_SRC.forEach(([k]) => { if (r[k] != null && Math.abs(n2(r[k]) - a) < 0.5) sc[k] = (sc[k] || 0) + 1; }); });
+  if (!n) return null;
+  const best = SP_SRC.map(([k, t]) => ({ k, t, c: sc[k] || 0 })).sort((a, b) => b.c - a.c)[0];
+  return { n, best, list: st.price_list };
 }
 const spInvOf = r => { const st = spMasters.find(m => m.comp_id === r.comp_id); const S = st && spInv && spInv[ttKey(st.name)]; return S ? S[ttKey((r.item_name || "") + (r.size_name ? " - " + r.size_name : ""))] || null : null; };
 const spOwner = () => isOwner();
@@ -1701,13 +1712,15 @@ function spRender() {
     <div class="kpi"><div class="l">متوسط الزيادة على المطعم</div><div class="v">${avg == null ? "—" : stPct(avg)}</div></div>
     <div class="kpi"><div class="l">العمولة / الزيادة المطلوبة</div><div class="v">${need == null ? "—" : stC(st.name).comm + "% / +" + need.toFixed(1) + "%"}</div></div>
     <div class="kpi"><div class="l">إعدادات المتجر في Apex</div><div class="v" style="font-size:.95rem">${st ? `خصم ${n2(st.discount)}% • إضافة ${n2(st.addition)}%${st.fixed ? " • سعر ثابت" : ""}` : "—"}</div></div>
+    ${(() => { const src = spSource(st); if (!src) return ""; const ok = src.best.k === "price";
+      return `<div class="kpi" style="min-width:260px"><div class="l">فواتير Apex لهذا المتجر تُسعَّر من</div><div class="v" style="font-size:1rem;color:${ok ? "var(--green)" : "var(--red)"}">${src.best.c ? esc(src.best.t) : "غير معروف"} <span class="tag">${src.best.c}/${src.n} صنف</span></div>${src.list ? `<div class="note" style="margin:0">قائمة الأسعار في الفواتير: ${src.list}</div>` : ""}${!ok && src.best.c ? '<div class="note" style="margin:0;color:var(--red)">⚠ تعديل «سعر المتجر» هنا لا يغيّر سعر الفاتورة</div>' : ""}</div>`; })()}
     <div class="kpi"><div class="l">فاتورة ≠ القائمة (30 يوم)</div><div class="v" style="color:var(--amber,#b7791f)">${spInv ? all0.filter(r => { const x = spInvOf(r); return x && Math.abs(x.v / x.q - n2(r.price)) >= 0.5; }).length : "…"}</div></div>
     <div class="kpi"><div class="l">أصناف لا تغطي العمولة</div><div class="v" style="color:var(--red)">${need == null ? "—" : all0.filter(r => r.base_price && spPctOf(r) < need - 0.05).length}</div></div>
     <div class="kpi"><div class="l">تعديلات غير مرسلة</div><div class="v" style="color:${chg.length ? "var(--amber,#b7791f)" : "inherit"}">${chg.length}</div></div>`;
-  $("spList").innerHTML = L.length ? `<table><tr><th>الصنف</th><th>الحجم</th><th class="hm">القسم</th><th>سعر المطعم</th><th>سعر المتجر في Apex</th><th title="متوسط سعر البيع الفعلي في فواتير Apex لهذا المتجر خلال آخر 30 يوم">سعر الفاتورة (30 يوم)</th><th>السعر الجديد</th><th>الزيادة على المطعم</th><th>الفرق</th></tr>` +
+  $("spList").innerHTML = L.length ? `<table><tr><th>الصنف</th><th>الحجم</th><th class="hm">القسم</th><th>سعر المطعم</th>${spRows.some(r => r.price2 != null || r.price3 != null || r.price4 != null) ? "<th>سعر 2 / 3 / 4</th>" : ""}<th>سعر المتجر في Apex</th><th title="متوسط سعر البيع الفعلي في فواتير Apex لهذا المتجر خلال آخر 30 يوم">سعر الفاتورة (30 يوم)</th><th>السعر الجديد</th><th>الزيادة على المطعم</th><th>الفرق</th></tr>` +
     L.map(r => { const p = spPctOf(r), ed = spEdits[r.detail_id] != null;
       return `<tr${r.active === 0 ? ' style="opacity:.55"' : ""}><td><b>${esc(r.item_name || r.item_code)}</b>${r.active === 0 ? ' <span class="tag">موقوف</span>' : ""}</td><td>${esc(r.size_name || "")}</td><td class="hm">${esc(r.cat_name || "")}</td>
-      <td class="n">${r.base_price == null ? "—" : fmt(r.base_price)}</td><td class="n">${fmt(r.price)}${n2(r.dprice) > 0 ? `<div class="note" style="margin:0">توصيل ${fmt(r.dprice)}</div>` : ""}</td>
+      <td class="n">${r.base_price == null ? "—" : fmt(r.base_price)}</td>${spRows.some(z => z.price2 != null || z.price3 != null || z.price4 != null) ? `<td class="n note">${[r.price2, r.price3, r.price4].map(v => v == null ? "—" : fmt(v)).join(" / ")}</td>` : ""}<td class="n">${fmt(r.price)}${n2(r.dprice) > 0 ? `<div class="note" style="margin:0">توصيل ${fmt(r.dprice)}</div>` : ""}</td>
       <td class="n">${(() => { const x = spInvOf(r); if (!x) return '<span class="note">—</span>'; const a = x.v / x.q, bad = Math.abs(a - n2(r.price)) >= 0.5;
         return `<span style="${bad ? "color:var(--amber,#b7791f);font-weight:700" : ""}">${fmt(a)}</span><div class="note" style="margin:0">${+x.q.toFixed(1)} مباع${x.max - x.min >= 0.5 ? ` • ${fmt(x.min)}–${fmt(x.max)}` : ""}</div>`; })()}</td>
       <td>${own ? `<input class="fld sp-in" type="number" step="0.01" min="0" data-sp="${r.detail_id}" value="${ed ? spEdits[r.detail_id] : ""}" placeholder="${n2(r.price)}" style="width:100px;${ed ? "border-color:var(--amber,#b7791f);font-weight:700" : ""}">` : fmt(spNew(r))}</td>
@@ -1969,7 +1982,7 @@ async function extLocalReport(key, p) {
         months.map(m => { const X = byM[m][n] || [0, 0], k = costOf(n, X), net = X[1] - k.com - k.dl; return [m, X[0], r2(X[1]), r2(k.com), r2(k.dl), r2(net), r2(X[0] ? net / X[0] : 0)]; })); });
     const totS = names.reduce((s, n) => s + months.reduce((x, m) => x + ((byM[m][n] || [0, 0])[1]), 0), 0);
     const totC = names.reduce((s, n) => s + months.reduce((x, m) => { const k = costOf(n, byM[m][n] || [0, 0]); return x + k.com + k.dl; }, 0), 0);
-    return Object.assign(base, { summary: `إجمالي مبيعات المتاجر ${fmt(totS)} — العمولات والتوصيل ${fmt(totC)} (${totS ? r2(totC / totS * 100) : 0}%) — الصافي ${fmt(totS - totC)} • ملاحظة: هذا التقرير الشهري يحسب العمولة على مبيعات Apex المسجلة؛ للحساب على سعر المنصة استخدم «⚖ قيمة مبيعات المتاجر بأسعار المطعم»`, tables: tabs });
+    return Object.assign(base, { summary: `إجمالي مبيعات المتاجر ${fmt(totS)} — العمولات والتوصيل ${fmt(totC)} (${totS ? r2(totC / totS * 100) : 0}%) — الصافي ${fmt(totS - totC)} • العمولة على سعر البيع الفعلي في فواتير Apex`, tables: tabs });
   }
   if (key === "local:x_weekday") {
     const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
