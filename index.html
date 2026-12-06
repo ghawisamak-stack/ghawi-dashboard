@@ -82,12 +82,12 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) nav.subtabs button:not(.on) { color: #a9d9e1; } }
   nav.subtabs button.on { background: var(--sea); color: #fff; box-shadow: 0 3px 10px rgba(23,128,143,.3); }
   nav.subtabs button .badge, nav.tabs button .badge { background: var(--red); color: #fff; border-radius: 10px; padding: 0 7px; font-size: .75rem; margin-inline-start: 4px; }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 0; max-width: var(--maxw, 1560px); margin: 0 auto; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 16px 0; max-width: var(--maxw, 1900px); margin: 0 auto; }
   .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 20px; padding: 7px 14px; cursor: pointer; font-weight: 700; font-size: .9rem; }
   .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   .bar input[type=date] { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 6px 8px; }
 
-  main { max-width: var(--maxw, 1560px); margin: 0 auto; padding: 12px 16px 40px; }
+  main { max-width: var(--maxw, 1900px); margin: 0 auto; padding: 12px 16px 40px; }
   /* حجم الخط قابل للتكبير (A− / A+) ويُحفظ على الجهاز — افتراضياً أكبر قليلاً على الشاشات العريضة */
   html { font-size: calc(16px * var(--fz, 1)); }
   @media (min-width: 1360px) { html { --fz-auto: 1.08; } }
@@ -158,7 +158,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   .form label:has(> input[type=checkbox]), .toolbar label:has(> input[type=checkbox]) { display: inline-flex; gap: 6px; align-items: center; }
   dialog.wide .body { max-height: 82vh; }
   /* ----- التقارير والقوائم الجديدة ----- */
-  .center { display: grid; grid-template-columns: 270px 1fr; gap: 12px; align-items: start; }
+  .center { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 12px; align-items: start; }
   .rc-group { font-weight: 800; color: var(--muted); font-size: .85rem; margin: 12px 4px 6px; }
   .rc-item { display: block; width: 100%; text-align: right; border: 0; background: transparent; color: var(--text); padding: 8px 10px; border-radius: 9px; cursor: pointer; font-weight: 700; }
   .rc-item:hover { background: var(--bg); } .rc-item.on { background: var(--navy); color: #fff; }
@@ -173,7 +173,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   table.rep tr.t td { font-weight: 800; border-top: 2px solid var(--line); }
   table.rep tr.g td { font-weight: 800; background: #e8f0fb; color: #143e70; font-size: 1.02rem; }
   :root[data-theme="dark"] table.rep tr.g td { background: #22344d; color: #e6edf5; }
-  .rep-wrap { overflow: auto; max-height: 68vh; border: 1px solid var(--line); border-radius: 10px; }
+  .rep-wrap { overflow: auto; max-height: 76vh; border: 1px solid var(--line); border-radius: 10px; }
   table tr.h td { background: var(--bg); color: var(--navy); }
   .so-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
   .so-card { position: relative; border-radius: 14px; padding: 14px 12px 12px; cursor: pointer; min-height: 104px; box-shadow: 0 3px 10px rgba(0,0,0,.12); transition: transform .12s; }
@@ -409,6 +409,15 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   @media (max-width: 800px) { .center { grid-template-columns: 1fr; } .mo { display: block; width: 100%; } #rcList .rc-item, #rcList .rc-group { display: none; } #rcList { padding: 10px; } }
   dialog button.x { background: transparent; border: 0; color: #fff; font-size: 1.3rem; cursor: pointer; }
   label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: .9rem; white-space: nowrap; cursor: pointer; }
+  /* (7.8) توسيط البيانات ورؤوس الأعمدة — العمود الأول (الاسم) يبقى على اليمين */
+  th, th.n, td, td.n { text-align: center; }
+  table tr > th:first-child, table tr > td:first-child { text-align: right; }
+  th { vertical-align: bottom; line-height: 1.3; }
+  table.rep th { white-space: normal; min-width: 58px; padding: 8px 6px; font-size: .86rem; }
+  table.rep td { padding: 7px 6px; }
+  table.rep td.wrap { min-width: 150px; }
+  tr.grp td { background: var(--bg); font-weight: 800; color: var(--navy); }
+  :root[data-theme="dark"] tr.grp td { color: #8ab8ee; }
 </style>
 </head>
 <body>
@@ -1087,6 +1096,8 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
         <select class="fld" id="spShow" style="width:auto"><option value="">كل الأصناف</option><option value="chg">✎ المعدّلة فقط</option><option value="low">⚠ زيادتها أقل من المطلوب</option><option value="eq">= نفس سعر المطعم</option><option value="gap">⚖ سعر الفاتورة ≠ القائمة</option></select>
         <button class="btn sm ghost" id="spReload">⟳ تحديث</button>
         <button class="btn sm ghost" id="spCsv">📤 Excel (لتحديث تطبيق المتجر)</button>
+        <button class="btn sm" id="spXOut" title="ملف واحد فيه كل الأصناف مصنفة حسب القسم: سعر المطعم في Apex وفي برنامج غاوي سمك وسعر كل متجر">📤 تصدير كل الأسعار للتعديل</button>
+        <button class="btn sm green" id="spXIn">📥 استيراد الأسعار المعدلة</button><input type="file" id="spXFile" accept=".xlsx,.csv" class="hidden">
       </div>
       <div class="toolbar" id="spBulk">
         <b>تعديل جماعي للأصناف الظاهرة:</b>
@@ -1575,18 +1586,24 @@ function stItemsReport() {
 function stMatrixData() {
   const S = stData.stores, names = {};
   Object.values(stData.items).forEach(i => { if (!stDirect(i.store) && i.rest != null) (names[i.name] = names[i.name] || {})[i.store] = i; });
-  const rows = Object.entries(names).map(([nm, m]) => { const any = Object.values(m)[0]; return { nm, rest: any.rest, m, q: Object.values(m).reduce((x, i) => x + i.q, 0) }; }).sort((a, b) => b.q - a.q);
+  const rows = Object.entries(names).map(([nm, m]) => { const v = Object.values(m), any = v[0]; return { nm, rest: any.rest, m, cat: (v.find(i => i.cat) || {}).cat || "غير مصنف", q: v.reduce((x, i) => x + i.q, 0) }; });
+  const cq = {}; rows.forEach(r => cq[r.cat] = (cq[r.cat] || 0) + r.q);
+  rows.sort((a, b) => a.cat === b.cat ? b.q - a.q : (cq[b.cat] - cq[a.cat]) || a.cat.localeCompare(b.cat, "ar"));
   return { S, rows };
 }
 function stMatrix() {
   const { S, rows } = stMatrixData();
-  $("stMatrix").innerHTML = rows.length ? `<table><tr><th>الصنف</th><th>سعر المطعم</th>${S.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr>` + rows.slice(0, 150).map(r => `<tr><td><b>${esc(r.nm)}</b></td><td class="n">${fmt(r.rest)}</td>${S.map(c => { const i = r.m[c.name];
+  let lastCat = null;
+  $("stMatrix").innerHTML = rows.length ? `<table><tr><th>الصنف</th><th>سعر المطعم</th>${S.map(c => `<th>${esc(c.name)}</th>`).join("")}</tr>` + rows.slice(0, 400).map(r => (r.cat !== lastCat ? (lastCat = r.cat, `<tr class="grp"><td colspan="${2 + S.length}">📂 ${esc(r.cat)} <span class="tag">${rows.filter(x => x.cat === r.cat).length} صنف</span></td></tr>`) : "") + `<tr><td><b>${esc(r.nm)}</b></td><td class="n">${fmt(r.rest)}</td>${S.map(c => { const i = r.m[c.name];
       return i ? `<td class="n">${fmt(i.plat)}<div class="note" style="margin:0;color:${i.pct >= (c.need || 0) ? "var(--green)" : "var(--red)"}">${stPct(i.pct)}</div></td>` : '<td class="n">—</td>'; }).join("")}</tr>`).join("") + "</table>" : '<div class="empty">لا توجد أصناف مشتركة</div>';
 }
 function stMatrixReport() {
   const { S, rows } = stMatrixData();
-  return repFromRows("مقارنة الأسعار بين المتاجر والمطعم", `${stData.f} ← ${stData.t}`, ["الصنف", "سعر المطعم", ...S.flatMap(c => [c.name, c.name + " %"])],
-    rows.map(r => [r.nm, +r.rest.toFixed(2), ...S.flatMap(c => { const i = r.m[c.name]; return i ? [+i.plat.toFixed(2), +i.pct.toFixed(1)] : ["", ""]; })]), S.flatMap((_, k) => [2 + k * 2, 3 + k * 2]).concat([1]));
+  const res = repFromRows("مقارنة الأسعار بين المتاجر والمطعم حسب القسم", `${stData.f} ← ${stData.t}`, ["الصنف", "سعر المطعم", ...S.flatMap(c => [c.name, c.name + " %"])], [], S.flatMap((_, k) => [2 + k * 2, 3 + k * 2]).concat([1]));
+  const t = res.tables[0], styles = []; let last = null;
+  rows.forEach(r => { if (r.cat !== last) { last = r.cat; t.rows.push(["📂 " + r.cat, "", ...S.flatMap(() => ["", ""])]); styles.push("H"); }
+    t.rows.push([r.nm, +r.rest.toFixed(2), ...S.flatMap(c => { const i = r.m[c.name]; return i ? [+i.plat.toFixed(2), +i.pct.toFixed(1)] : ["", ""]; })]); styles.push(""); });
+  t.styles = styles; return res;
 }
 async function stSettings() {
   const ok = await stLoadCfg();
@@ -1636,8 +1653,11 @@ function spInit() {
     $("spUndo").onclick = () => { spEdits = {}; spRender(); };
     $("spSend").onclick = spSend;
     $("spCsv").onclick = () => exportCsv(spReport());
+    $("spXOut").onclick = spExportAll;
+    $("spXIn").onclick = () => { $("spXFile").value = ""; $("spXFile").click(); };
+    $("spXFile").onchange = () => { const f = $("spXFile").files[0]; if (f) spImportAll(f); };
   }
-  ["spBulk", "spSend"].forEach(id => $(id).classList.toggle("hidden", !spOwner()));
+  ["spBulk", "spSend", "spXIn"].forEach(id => $(id).classList.toggle("hidden", !spOwner()));
   spLoad();
 }
 const spCur = () => spMasters.find(m => String(m.comp_id) === $("spStore").value);
@@ -1725,10 +1745,87 @@ async function spJobs(refresh) {
   if (error) { $("spJobs").innerHTML = ""; return; }
   const L = data || [], ST = { pending: ["⏳ بانتظار الجسر", "amber"], taken: ["⚙ قيد التنفيذ", "amber"], done: ["✔ تم في Apex", "green"], failed: ["✖ لم يُنفذ", "red"] };
   $("spJobs").innerHTML = L.length ? `<table><tr><th>الوقت</th><th>المتجر</th><th>الصنف</th><th>القديم</th><th>الجديد</th><th>الحالة</th><th>بواسطة</th></tr>` + L.map(j => { const m = spMasters.find(x => x.comp_id === j.comp_id), s0 = ST[j.status] || [j.status, ""];
-    return `<tr><td class="n">${esc(new Date(j.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17))}</td><td>${esc(m ? m.name : j.comp_id)}</td><td>${esc((j.item_name || j.item_code || "") + (j.size_name ? " " + j.size_name : ""))}</td>
+    return `<tr><td class="n">${esc(new Date(j.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false }).slice(0, 17))}</td><td>${j.target === "base" ? "🏠 سعر المطعم" : esc(m ? m.name : j.comp_id)}</td><td>${esc((j.item_name || j.item_code || "") + (j.size_name ? " " + j.size_name : ""))}</td>
       <td class="n">${fmt(j.old_price)}</td><td class="n"><b>${fmt(j.new_price)}</b></td><td><span class="tag ${s0[1]}">${s0[0]}</span>${j.status === "failed" && j.result ? `<div class="note" style="margin:0">${esc(j.result)}</div>` : ""}</td><td class="note">${esc(j.created_by || "")}</td></tr>`; }).join("") + "</table>"
     : '<div class="empty">لا توجد أوامر بعد</div>';
   if (refresh && L.some(j => j.status === "done" && j.done_at && Date.now() - Date.parse(j.done_at) < 60000)) spLoad();
+}
+// ----- ملف أسعار شامل: صف لكل «صنف + مقاس» وعمود لكل جهة -----
+const SPX_KEY = "الرمز", SPX_BASE = "سعر المطعم (Apex)", SPX_POS = "سعر غاوي سمك";
+function spxPos(name, size) { // مطابقة الصنف في برنامج غاوي سمك بالاسم (والمقاس إن وجد)
+  if (!catalog) return null;
+  const k = ttKey(name), ks = ttKey(size || "");
+  const full = ks ? catalog.prods.find(p => ttKey(p.name_ar) === ttKey(name + " - " + size)) : null;
+  if (full) return { pid: full.product_id ?? full.id, size: null, price: n2(full.price) };
+  const p = catalog.prods.find(x => ttKey(x.name_ar) === k); if (!p) return null;
+  const pid = p.product_id ?? p.id, sz = catalog.sizes.filter(z => z.product_id === pid);
+  if (ks && sz.length) { const z = sz.find(z => ttKey(z.size_name || z.name) === ks); return z ? { pid, size: z.size_name || z.name, price: n2(z.price) } : null; }
+  return { pid, size: null, price: n2(p.price) };
+}
+function spxModel() {
+  const M = {};
+  spRows.forEach(r => { const key = `${r.item_code}|${r.unit_id || 0}|${r.size_id || 0}`;
+    const x = M[key] || (M[key] = { key, code: r.item_code, unit: r.unit_id || 0, size_id: r.size_id || 0, name: r.item_name || r.item_code, size: r.size_name || "", cat: r.cat_name || "غير مصنف", base: r.base_price == null ? null : n2(r.base_price), stores: {}, any: r });
+    x.stores[r.comp_id] = r; });
+  const L = Object.values(M); L.forEach(x => x.pos = spxPos(x.name, x.size));
+  L.sort((a, b) => a.cat.localeCompare(b.cat, "ar") || a.name.localeCompare(b.name, "ar") || a.size.localeCompare(b.size, "ar"));
+  return { M, L };
+}
+async function spExportAll() {
+  if (!spRows.length) { toast("لا توجد قوائم أسعار بعد"); return; }
+  try { if (!catalog) await loadCatalog(); } catch (e) {}
+  const { L } = spxModel(), ms = spMasters, rows = [], styles = []; let last = null;
+  L.forEach(x => { if (x.cat !== last) { last = x.cat; rows.push(["", "📂 " + x.cat, "", "", "", "", ...ms.map(() => "")]); styles.push("H"); }
+    rows.push([x.key, x.cat, x.name, x.size, x.base == null ? "" : x.base, x.pos ? x.pos.price : "", ...ms.map(m => x.stores[m.comp_id] ? n2(x.stores[m.comp_id].price) : "")]); styles.push(""); });
+  exportCsv({ title: "أسعار المطعم والمتاجر — للتعديل", sub: `عدّل الأسعار في الأعمدة فقط واترك عمود «${SPX_KEY}» كما هو، ثم «📥 استيراد الأسعار المعدلة». الخانة الفارغة = بدون تغيير. ${new Date().toISOString().slice(0, 10)}`,
+    tables: [{ title: "الأسعار", cols: [SPX_KEY, "القسم", "الصنف", "المقاس", SPX_BASE, SPX_POS, ...ms.map(m => m.name)], num: [false, false, false, false, true, true, ...ms.map(() => true)], rows, styles }] });
+}
+async function spImportAll(file) {
+  if (!spOwner()) return;
+  let rows;
+  try { rows = /\.xlsx$/i.test(file.name) ? await xlRead(file) : csvRead(await file.text()); } catch (e) { toast("⚠ تعذر قراءة الملف: " + e.message, 6000); return; }
+  try { if (!catalog) await loadCatalog(); } catch (e) {}
+  const head = c => String(c || "").split(" / ")[0].trim();
+  const hi = rows.findIndex(r => r.some(c => head(c) === SPX_KEY));
+  if (hi < 0) { toast(`⚠ الملف لا يحتوي عمود «${SPX_KEY}» — صدّر الملف من «📤 تصدير كل الأسعار للتعديل» أولاً`, 7000); return; }
+  const H = rows[hi].map(head), col = n => H.indexOf(n);
+  const cKey = col(SPX_KEY), cBase = col(SPX_BASE), cPos = col(SPX_POS), cStores = spMasters.map(m => [m, col(m.name)]).filter(([, i]) => i >= 0);
+  const { M } = spxModel(), num = v => { const t = String(v ?? "").replace(/[,،\s]/g, "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)); return t === "" ? null : Number(t); };
+  const jobs = [], cmds = [], prev = [], bad = []; let unknown = 0;
+  const me = (myEmail || "").toLowerCase(), diff = (a, b) => b != null && isFinite(b) && b >= 0 && b < 100000 && (a == null || Math.abs(Math.round(b * 100) / 100 - a) >= 0.005);
+  rows.slice(hi + 1).forEach(r => {
+    const key = String(r[cKey] || "").trim(); if (!key) return;
+    const x = M[key]; if (!x) { unknown++; return; }
+    const lab = x.name + (x.size ? " - " + x.size : "");
+    if (cBase >= 0) { const v = num(r[cBase]); if (v != null && !isFinite(v)) bad.push(lab); else if (diff(x.base, v)) {
+      jobs.push({ target: "base", detail_id: x.any.detail_id, comp_id: x.any.comp_id, item_code: x.code, unit_id: x.unit, size_id: x.size_id, item_name: x.name, size_name: x.size, old_price: x.base, new_price: Math.round(v * 100) / 100, created_by: me });
+      prev.push([lab, "سعر المطعم (Apex)", x.base, v]); } }
+    if (cPos >= 0 && x.pos) { const v = num(r[cPos]); if (diff(x.pos.price, v)) {
+      cmds.push(x.pos.size ? { kind: "size.update", payload: { product_id: x.pos.pid, size_name: x.pos.size, price: Math.round(v * 100) / 100 } } : { kind: "product.update", payload: { product_id: x.pos.pid, price: Math.round(v * 100) / 100 } });
+      prev.push([lab, "غاوي سمك", x.pos.price, v]); } }
+    cStores.forEach(([m, i]) => { const d = x.stores[m.comp_id], v = num(r[i]); if (!d || !diff(n2(d.price), v)) return;
+      jobs.push({ target: "store", detail_id: d.detail_id, comp_id: d.comp_id, item_code: d.item_code, unit_id: x.unit, size_id: x.size_id, item_name: x.name, size_name: x.size, old_price: n2(d.price), new_price: Math.round(v * 100) / 100, created_by: me });
+      prev.push([lab, m.name, n2(d.price), v]); });
+  });
+  if (!prev.length) { toast("لا توجد تغييرات في الملف" + (unknown ? ` (${unknown} سطر برمز غير معروف — صدّر ملفاً جديداً)` : ""), 6000); return; }
+  const by = {}; prev.forEach(p => by[p[1]] = (by[p[1]] || 0) + 1);
+  openDlg("📥 مراجعة الأسعار المستوردة", `<div class="kpis">${Object.entries(by).map(([k, v]) => `<div class="kpi"><div class="l">${esc(k)}</div><div class="v">${v}</div></div>`).join("")}</div>
+    ${unknown ? `<p class="note" style="color:var(--amber,#b7791f)">⚠ ${unknown} سطر برمز غير موجود في القوائم الحالية — تم تجاهله.</p>` : ""}${bad.length ? `<p class="note" style="color:var(--red)">⚠ قيم غير صحيحة: ${esc(bad.slice(0, 5).join("، "))}</p>` : ""}
+    <div class="scroll" style="max-height:52vh"><table><tr><th>الصنف</th><th>الجهة</th><th>الحالي</th><th>الجديد</th><th>الفرق</th></tr>${prev.slice(0, 500).map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td><td class="n">${p[2] == null ? "—" : fmt(p[2])}</td><td class="n"><b>${fmt(p[3])}</b></td><td class="n" style="color:${p[3] >= (p[2] || 0) ? "var(--green)" : "var(--red)"}">${p[2] == null ? "" : (p[3] - p[2] > 0 ? "+" : "") + fmt(p[3] - p[2])}</td></tr>`).join("")}</table></div>
+    <p class="note">أسعار Apex (المطعم والمتاجر) تُنفذ عبر الجسر خلال دقيقتين ويُحفظ السعر القديم في prices_backup.csv • أسعار «غاوي سمك» تصل لبرنامج الكاشير خلال ثوانٍ • تطبيقات المتاجر نفسها تُحدَّث من بوابة الشريك.</p>
+    <div class="actions"><button class="btn green" id="spxOk">✔ تطبيق ${prev.length} تعديل</button></div>`, "wide");
+  $("spxOk").onclick = async () => {
+    $("spxOk").disabled = true;
+    if (jobs.length) {
+      for (let i = 0; i < jobs.length; i += 200) {
+        const { error } = await sb.from("apex_price_jobs").insert(jobs.slice(i, i + 200));
+        if (error) { $("spxOk").disabled = false; toast(/target|unit_id|size_id/.test(error.message || "") ? "⚠ شغّل ملف SQL رقم 29 في Supabase أولاً" : "⚠ " + error.message, 7000); return; }
+      }
+    }
+    if (cmds.length && !(await send(cmds))) { $("spxOk").disabled = false; return; }
+    $("dlg").close(); toast(`✔ أُرسل ${prev.length} تعديل${jobs.length ? " — Apex خلال دقيقتين تقريباً" : ""}`, 6000);
+    spJobs(); clearInterval(spTimer); let n = 0; spTimer = setInterval(() => { if (view !== "stprices" || ++n > 20) { clearInterval(spTimer); return; } spJobs(true); }, 20000);
+  };
 }
 function spReport() {
   const st = spCur(), L = spList();
@@ -1797,8 +1894,11 @@ async function extLocalReport(key, p) {
     if (key === "local:x_price") {
       return Object.assign(base, { summary: "الأحمر = سعر المتجر بعد خصم العمولة أقل من سعر المطعم (يُنصح برفعه إلى السعر المقترح)",
         tables: D.stores.map(c => { const need = c.need || 0; return lrT(`${c.name} — عمولة ${c.comm || 0}%${c.deliv ? ` + توصيل ${c.deliv} × ${c.freePct}%` : ""}`, ["الصنف", "الكمية", "سعر المنصة", "سعر المطعم", "الفرق", "نسبة الزيادة", "بعد العمولة والتوصيل", "الحالة", "السعر المقترح"], [false, true, true, true, true, false, true, false, true],
-          c.items.filter(i => i.rest != null).sort((a, b) => a.pct - b.pct).map(i => { const after = i.plat * (1 - c.comm / 100) - i.rest * c.k, ok = after >= i.rest;
-            return [i.name, r2(i.q), r2(i.plat), r2(i.rest), r2(i.diff), r2(i.pct) + "%", r2(after), !(c.comm || c.deliv) ? "—" : ok ? "يغطي التكاليف" : "ارفع السعر", !(c.comm || c.deliv) || ok ? "" : Math.ceil(i.rest * (1 + need / 100))]; })); }) });
+          ...(() => { const its = c.items.filter(i => i.rest != null).sort((a, b) => String(a.cat).localeCompare(String(b.cat), "ar") || a.pct - b.pct), rows = [], styles = []; let last = null;
+            its.forEach(i => { if ((i.cat || "غير مصنف") !== last) { last = i.cat || "غير مصنف"; rows.push(["📂 " + last, "", "", "", "", "", "", "", ""]); styles.push("H"); }
+              const after = i.plat * (1 - c.comm / 100) - i.rest * c.k, ok = after >= i.rest;
+              rows.push([i.name, r2(i.q), r2(i.plat), r2(i.rest), r2(i.diff), r2(i.pct) + "%", r2(after), !(c.comm || c.deliv) ? "—" : ok ? "يغطي التكاليف" : "ارفع السعر", !(c.comm || c.deliv) || ok ? "" : Math.ceil(i.rest * (1 + need / 100))]); styles.push(""); });
+            return [rows, styles]; })()); }) });
     }
     if (key === "local:x_value") {
       const tabs = [], sumRows = [];
@@ -2249,7 +2349,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.5";
+const LATEST_POS = "6.6";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -3191,7 +3291,7 @@ function printReport(res) {
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(res.title)}</title>
     <style>body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin:18px;color:#111}.t{font-size:18px;font-weight:800;color:#143e70}.s{color:#555;margin-bottom:8px}
     .rep-sum{padding:6px 10px;background:#f1f4f8;border-radius:6px;font-weight:700;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:12px}
-    th,td{border:1px solid #ccd5df;padding:4px 6px;text-align:right}td.n,th.n{direction:ltr;text-align:left}tr.h td{background:#eef2f7;font-weight:800}
+    th,td{border:1px solid #ccd5df;padding:4px 6px;text-align:center}td.n,th.n{direction:ltr;text-align:center}tr>td:first-child,tr>th:first-child{text-align:right}tr.h td{background:#eef2f7;font-weight:800}
     tr.t td{font-weight:800}tr.g td{font-weight:800;background:#e8f0fb}.tag{display:none}h3{font-size:14px;margin:12px 0 4px}
     .foot{margin-top:6px;color:#777;font-size:10px;text-align:center}.lh{width:100%;display:block}.lh-t{margin:-6px 0 10px}.lh-b{margin-top:18px;page-break-inside:avoid}
     @page{margin:10mm}.t{color:#24339A}th{background:#eef1fb;color:#24339A}</style></head><body><img class="lh lh-t" src="${LH_TOP}" alt="" onerror="this.remove()">${body}
@@ -4886,7 +4986,7 @@ function payDialog(id) {
   openDlg("💵 " + x.name + " — " + hrPay.month_name, `<div class="kv">
       <b>الراتب</b><span>${fmt(x.gross)}</span>${n2(x.abs_days) + n2(x.stop_days) ? `<b>الغياب والتوقف</b><span>${n2(x.abs_days)} غياب + ${n2(x.stop_days)} توقف = −${fmt(x.abs_amt)}</span>` : ""}
       ${n2(x.deduct) ? `<b>الخصومات</b><span>−${fmt(x.deduct)}</span>` : ""}${n2(x.bonus) ? `<b>الحوافز</b><span>+${fmt(x.bonus)}</span>` : ""}
-      <b>المستحق</b><span><b>${fmt(x.accrual)}</b></span><b>رصيد الذمم</b><span style="color:${n2(x.owed) ? "var(--red)" : "inherit"}">${fmt(x.owed)}</span>
+      <b>المستحق</b><span><b>${fmt(x.accrual)}</b></span>${n2(x.month_debt) ? `<b>سلف على راتب هذا الشهر</b><span style="color:var(--red)">${fmt(x.month_debt)}</span>` : ""}<b>رصيد الذمم</b><span style="color:${n2(x.owed) ? "var(--red)" : "inherit"}">${fmt(x.owed)}</span>
       <b>الحالة</b><span>${x.paid ? "✔ مصروف" : x.approved ? "🧾 معتمد" : "⏳ لم يُعتمد"}</span></div>
     <div class="form">
       <div><label>المستقطع من الذمم (حتى ${fmt(Math.min(x.owed, x.accrual))})</label><input class="fld" type="number" step="0.01" min="0" id="pdDebt" value="${n2(x.debt)}" ${x.paid ? "disabled" : ""}></div>
