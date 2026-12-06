@@ -228,7 +228,7 @@ function chooseMode() {
   state(`<div class="ic">🐟</div><h2>كيف تحب تستلم طلبك؟</h2>
     ${!openNow() ? `<p class="note">${cfg.paused ? esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً") : "المطعم مغلق الآن"}${canSchedule() ? " — يمكنك الطلب المسبق بموعد" : ""}</p>` : ""}
     <div class="choose">
-      ${cfg.types.delivery ? `<button class="big" data-c="delivery"><b>🛵 توصيل</b><span>نوصّل طلبك لبيتك${Number(cfg.fee) > 0 ? ` • رسوم ${money(cfg.fee)} ر.س` : ""}</span></button>` : ""}
+      ${cfg.types.delivery ? `<button class="big" data-c="delivery"><b>🛵 توصيل</b><span>نوصّل طلبك لبيتك${Z() && Array.isArray(Z().fees) ? ` • رسوم ${money(Math.min(...Z().fees.map(Number)))}–${money(Math.max(...Z().fees.map(Number)))} ر.س حسب المسافة` : Number(cfg.fee) > 0 ? ` • رسوم ${money(cfg.fee)} ر.س` : ""}</span></button>` : ""}
       ${cfg.types.pickup ? `<button class="big" data-c="pickup"><b>🏃 استلام من المطعم</b><span>اطلب الآن واستلم جاهزاً بدون انتظار</span></button>` : ""}
       ${canSchedule() ? `<button class="big" data-c="later"><b>📅 طلب مسبق بموعد</b><span>حدد اليوم والساعة ونجهّزه في موعدك</span></button>` : ""}
     </div>`);
@@ -315,7 +315,16 @@ function openProduct(id) {
 
 // ---------------- السلة والإجمالي ----------------
 const subTotal = () => Math.round(cart.reduce((a, l) => a + l.price * l.qty, 0) * 100) / 100;
-const feeOf = () => mode !== "delivery" ? 0 : (Number(cfg.freeOver) > 0 && subTotal() >= Number(cfg.freeOver) ? 0 : Number(cfg.fee) || 0);
+// نطاق التوصيل: المسافة من المطعم (خط مستقيم) ← فئة الرسوم، ومنع الطلب خارج الحد الأقصى
+let LOC = "";
+const Z = () => cfg.zones && isFinite(cfg.zones.lat) && isFinite(cfg.zones.lng) ? cfg.zones : null;
+const llOf = s => { const m = String(s || "").match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? [Number(m[1]), Number(m[2])] : null; };
+const kmOf = loc => { const z = Z(), p = llOf(loc); if (!z || !p) return -1; const r = Math.PI / 180, dA = (p[0] - z.lat) * r, dO = (p[1] - z.lng) * r;
+  const a = Math.sin(dA / 2) ** 2 + Math.cos(z.lat * r) * Math.cos(p[0] * r) * Math.sin(dO / 2) ** 2; return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); };
+const zoneOf = km => { const e = (Z() && Z().edges) || [5, 10, 15, 20]; let i = 0; while (i < e.length && km > e[i]) i++; return i; };
+const outOfRange = km => { const z = Z(); return !!z && Number(z.maxKm) > 0 && km > Number(z.maxKm); };
+const baseFee = () => { const z = Z(), km = kmOf(LOC); if (z && km >= 0 && Array.isArray(z.fees)) return Number(z.fees[zoneOf(km)]) || 0; return Number(cfg.fee) || 0; };
+const feeOf = () => mode !== "delivery" ? 0 : (Number(cfg.freeOver) > 0 && subTotal() >= Number(cfg.freeOver) ? 0 : baseFee());
 const grand = () => subTotal() + feeOf();
 function paintCartBar() {
   $("cartbar").classList.toggle("hidden", !cart.length);
@@ -344,6 +353,7 @@ async function uploadReceipt(blob) {
 function openCart() {
   const info = store.get(INFO_KEY) || {};
   const f = { name: info.name || "", phone: info.phone || "", address: info.address || "", loc: info.loc || "", note: "", pay: info.pay || "", when: "", receipt: null, receiptUrl: "" };
+  LOC = f.loc;
   const bg = document.createElement("div");
   bg.className = "sheet-bg";
   const pays = Object.keys(PAYS).filter(k => cfg.pays && cfg.pays[k]);
@@ -374,7 +384,10 @@ function openCart() {
       ${mode === "delivery" ? `
         <div class="lbl">عنوان التوصيل <span class="req">*</span></div>
         <textarea id="cAddr" maxlength="250" placeholder="الحي، الشارع، رقم المنزل أو وصف قريب">${esc(f.address)}</textarea>
-        <button class="btn light slim" data-loc>${f.loc ? "✅ تم تحديد موقعك — إعادة التحديد" : "📍 إرسال موقعي الحالي (يسهّل على المندوب)"}</button>
+        <button class="btn light slim" data-loc>${f.loc ? "✅ تم تحديد موقعك — إعادة التحديد" : Z() ? "📍 حدد موقعي الحالي (مطلوب لحساب رسوم التوصيل)" : "📍 إرسال موقعي الحالي (يسهّل على المندوب)"}</button>
+        ${(() => { if (!Z()) return ""; const km = kmOf(f.loc); if (km < 0) return `<div class="note">📏 رسوم التوصيل حسب المسافة من المطعم — حدّد موقعك لمعرفتها</div>`;
+          return outOfRange(km) ? `<div class="note" style="background:#fdecea;color:#b71c1c">⛔ موقعك يبعد ≈ ${km.toFixed(1)} كم — خارج نطاق التوصيل (حتى ${Number(Z().maxKm)} كم). يمكنك اختيار الاستلام من المطعم.</div>`
+            : `<div class="note">📏 المسافة ≈ ${km.toFixed(1)} كم — رسوم التوصيل ${money(baseFee())} ر.س</div>`; })()}
         ${cfg.areaNote ? `<div class="note">🛵 ${esc(cfg.areaNote)}</div>` : ""}` : `
         <div class="note">🏃 الاستلام من المطعم${cfg.address ? ": " + esc(cfg.address) : ""}${cfg.mapUrl ? ` — <a href="${esc(cfg.mapUrl)}" target="_blank" rel="noopener">الموقع على الخريطة</a>` : ""}</div>`}
 
@@ -432,7 +445,7 @@ function openCart() {
       keep();
       if (!navigator.geolocation) { toast("المتصفح لا يدعم تحديد الموقع"); return; }
       loc.textContent = "⏳ جاري تحديد موقعك…";
-      navigator.geolocation.getCurrentPosition(p => { f.loc = `https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; paint(); toast("✅ تم تحديد موقعك"); },
+      navigator.geolocation.getCurrentPosition(p => { f.loc = `https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; LOC = f.loc; paint(); toast("✅ تم تحديد موقعك"); },
         () => { toast("لم نتمكن من تحديد موقعك — اكتب العنوان بالتفصيل"); paint(); }, { enableHighAccuracy: true, timeout: 15000 });
     };
     const cp = bg.querySelector("[data-copy]"); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(String(cfg.bank || "").replace(/\s/g, "")); toast("📋 تم النسخ"); } catch (e) { toast("انسخ الرقم يدوياً"); } };
@@ -449,6 +462,11 @@ function openCart() {
       if (f.name.trim().length < 2) { toast("اكتب اسمك"); bg.querySelector("#cName").focus(); return; }
       if (!/^05\d{8}$/.test(phone)) { toast("اكتب رقم جوال صحيح يبدأ بـ 05"); bg.querySelector("#cPhone").focus(); return; }
       if (mode === "delivery" && f.address.trim().length < 4) { toast("اكتب عنوان التوصيل"); bg.querySelector("#cAddr").focus(); return; }
+      if (mode === "delivery" && Z()) {
+        const km = kmOf(f.loc);
+        if (km < 0) { toast("📍 حدد موقعك على الخريطة لحساب رسوم التوصيل"); return; }
+        if (outOfRange(km)) { toast(`موقعك خارج نطاق التوصيل (حتى ${Number(Z().maxKm)} كم) — اختر الاستلام`); return; }
+      }
       const sch = later || !openNow();
       if (sch && !f.when) { toast("اختر الموعد"); return; }
       if (!sch && !openNow()) { toast("المطعم مغلق الآن — اختر موعداً"); return; }
@@ -462,7 +480,7 @@ function openCart() {
         const res = await rpc("online_submit", { p_order: {
           items: cart.map(l => ({ productId: l.productId, name: l.name, size: l.size, qty: l.qty, cooking: l.cooking, note: l.note })),
           customer: f.name.trim(), phone, note: f.note.trim(), mode, address: mode === "delivery" ? f.address.trim() : "", loc: mode === "delivery" ? f.loc : "",
-          when: sch ? new Date(Number(f.when)).toISOString() : "", pay: f.pay, receipt, fee: feeOf(), estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "" } });
+          when: sch ? new Date(Number(f.when)).toISOString() : "", pay: f.pay, receipt, fee: feeOf(), dist_km: mode === "delivery" && kmOf(f.loc) >= 0 ? Math.round(kmOf(f.loc) * 10) / 10 : null, estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "" } });
         if (!res.ok) { toast(res.error || "تعذر إرسال الطلب"); btn.disabled = false; btn.firstElementChild.textContent = "إرسال الطلب"; return; }
         store.set(ORDER_KEY, { id: res.id, secret: res.secret, at: Date.now(), pay: f.pay, receipt: !!receipt, mode, name: f.name.trim(), phone, fee: feeOf(), estimate: grand(),
           when: sch ? new Date(Number(f.when)).toISOString() : "", items: cart.map(l => ({ n: l.name, q: l.qty, u: l.unit, p: l.price, x: [l.cooking, l.note].filter(Boolean).join(" • ") })) });
