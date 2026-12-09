@@ -2095,18 +2095,21 @@ async function extLocalReport(key, p) {
       const tabs = [], sumRows = [];
       D.stores.forEach(c => {
         const { G } = itemsGrouped(c.items.map(i => ({ name: i.name, cat: i.cat, q: i.q, pv: i.q * i.plat, rv: i.q * (i.rest != null ? i.rest : 0), hasR: i.rest != null ? i.q : 0, dl: i.dl, ord: i.ord })), false, i => i.pv, () => ({ q: 0, pv: 0, rv: 0, hasR: 0, dl: 0, ord: 0 }));
-        const cr = c.comm / 100, rows = [], styles = [], line = (nm, q, pv, rv, dl, ord, sty) => { const com = pv * cr, net = pv - com - dl;
-          rows.push([nm, r2(q), ord || "", q ? r2(pv / q) : "", q && rv ? r2(rv / q) : "", r2(pv), rv ? r2(rv) : "", rv ? r2(pv - rv) : "", r2(com), r2(dl), r2(net), rv ? r2(net - rv) : "", rv ? (net >= rv ? "✔" : "✖") : ""]); styles.push(sty); };
+        const cr = c.comm / 100, rows = [], styles = [], line = (nm, q, pv, rv, dl, ord, sty) => { const com = pv * cr, net = pv - com;
+          rows.push([nm, r2(q), ord || "", q ? r2(pv / q) : "", q && rv ? r2(rv / q) : "", r2(pv), rv ? r2(rv) : "", rv ? r2(pv - rv) : "", r2(com), r2(net), rv ? r2(net - rv) : "", rv ? (net >= rv ? "✔" : "✖") : ""]); styles.push(sty); };
         let T = { q: 0, pv: 0, rv: 0, dl: 0 };
         G.forEach(([cat, its]) => { const t = its.reduce((a, i) => ({ q: a.q + i.q, pv: a.pv + i.pv, rv: a.rv + i.rv, dl: a.dl + i.dl }), { q: 0, pv: 0, rv: 0, dl: 0 }); line("📂 " + cat, t.q, t.pv, t.rv, t.dl, "", "H"); its.forEach(i => line(i.name, i.q, i.pv, i.rv, i.dl, i.ord, "")); T.q += t.q; T.pv += t.pv; T.rv += t.rv; T.dl += t.dl; });
-        line("الإجمالي", T.q, T.pv, T.rv, T.dl, c.n, "G");
-        const per = c.fee + c.deliv * c.freePct / 100;
-        tabs.push(lrT(`${c.name} — عمولة ${c.comm}% على سعر المنصة${per ? ` • توصيل ورسوم ${fmt(per)} لكل طلب × ${c.n} طلب = ${fmt(per * c.n)}` : ""}`, ["الصنف", "الكمية", "طلبات فيها الصنف", "سعر المنصة", "سعر المطعم", "القيمة بأسعار المنصة", "القيمة بأسعار المطعم", "الفرق", "العمولة", `التوصيل والرسوم (${fmt(per)}/طلب)`, "الصافي الواصل", "الصافي − قيمة المطعم", "مربح؟"], [false, true, true, true, true, true, true, true, true, true, true, true, false], rows, styles));
-        sumRows.push([c.name, c.n, r2(c.sales), r2(c.plat), r2(c.restAll), r2(c.commAmt), r2(c.delivAmt), r2(c.net), r2(c.net - c.restAll), c.restAll ? r2((c.net / c.restAll - 1) * 100) + "%" : "—"]);
+        line("إجمالي الأصناف", T.q, T.pv, T.rv, 0, c.n, "T");
+        // التوصيل (والرسوم الثابتة) مرة واحدة لكل طلب — الطلب قد يحتوي أكثر من صنف
+        const dTot = c.delivAmt + c.feeAmt, netAll = T.pv * (1 - cr) - dTot, dTxt = [c.deliv ? `توصيل ${c.n} طلب × ${fmt(c.deliv)}${c.freePct < 100 ? ` × ${c.freePct}%` : ""} = ${fmt(c.delivAmt)}` : "", c.fee ? `رسوم ${c.n} طلب × ${fmt(c.fee)} = ${fmt(c.feeAmt)}` : ""].filter(Boolean).join(" + ");
+        if (dTot) { rows.push(["🛵 " + dTxt, "", c.n, "", "", "", "", "", "", r2(-dTot), "", ""]); styles.push(""); }
+        rows.push(["الصافي الواصل بعد العمولة والتوصيل", r2(T.q), c.n, "", "", r2(T.pv), r2(T.rv), r2(T.pv - T.rv), r2(T.pv * cr), r2(netAll), r2(netAll - T.rv), netAll >= T.rv ? "✔" : "✖"]); styles.push("G");
+        tabs.push(lrT(`${c.name} — عمولة ${c.comm}% على سعر المنصة${c.deliv ? ` • توصيل ${fmt(c.deliv)} لكل طلب` : ""}`, ["الصنف", "الكمية", "الطلبات", "سعر المنصة", "سعر المطعم", "القيمة بأسعار المنصة", "القيمة بأسعار المطعم", "الفرق", "العمولة", "الصافي بعد العمولة", "الصافي − قيمة المطعم", "مربح؟"], [false, true, true, true, true, true, true, true, true, true, true, false], rows, styles));
+        sumRows.push([c.name, c.n, r2(c.sales), r2(c.plat), r2(c.restAll), r2(c.commPct), r2(c.fee + c.deliv * c.freePct / 100), r2(c.delivAmt + c.feeAmt), r2(c.net), r2(c.net - c.restAll), c.restAll ? r2((c.net / c.restAll - 1) * 100) + "%" : "—"]);
       });
       const tN = D.stores.reduce((s, c) => s + c.net, 0), tR = D.stores.reduce((s, c) => s + c.restAll, 0);
-      tabs.unshift(lrT("ملخص المتاجر", ["المتجر", "الطلبات", "المبيعات (Apex)", "بأسعار المنصة", "بأسعار المطعم", "العمولة + الرسوم", "التوصيل على المطعم", "الصافي الواصل", "الربح / الخسارة مقابل المطعم", "%"], [false, true, true, true, true, true, true, true, true, false], sumRows));
-      return Object.assign(base, { summary: `ما يصلك من المتاجر بعد العمولة والتوصيل ${fmt(tN)} مقابل ${fmt(tR)} لو بيعت نفس الكميات بأسعار المطعم ← ${tN >= tR ? "ربح" : "خسارة"} ${fmt(Math.abs(tN - tR))}. التسويات مدمجة والأصناف مجمعة حسب القسم.`, tables: tabs });
+      tabs.unshift(lrT("ملخص المتاجر", ["المتجر", "الطلبات", "المبيعات (Apex)", "بأسعار المنصة", "بأسعار المطعم", "العمولة", "التوصيل لكل طلب", "التوصيل = الطلبات × الرسوم", "الصافي الواصل", "الربح / الخسارة مقابل المطعم", "%"], [false, true, true, true, true, true, true, true, true, true, false], sumRows));
+      return Object.assign(base, { summary: `ما يصلك من المتاجر بعد العمولة والتوصيل ${fmt(tN)} مقابل ${fmt(tR)} لو بيعت نفس الكميات بأسعار المطعم ← ${tN >= tR ? "ربح" : "خسارة"} ${fmt(Math.abs(tN - tR))}. التوصيل محسوب مرة واحدة لكل طلب (عدد الطلبات × الرسوم). التسويات مدمجة والأصناف مجمعة حسب القسم.`, tables: tabs });
     }
     if (key === "local:x_cats") {
       const tabs = [];
