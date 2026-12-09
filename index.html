@@ -3515,15 +3515,18 @@ function printShell(title, body, opt = {}) {
   const w = window.open("", "_blank");
   if (!w) { toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin:14px;color:#14213d}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}
+    body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin:0;padding:6px 8px;color:#14213d}
     .lhx{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:6px;margin:-4px 0 10px;border-bottom:3px solid #1A4C9C;position:relative}
     .lhx:after{content:"";position:absolute;bottom:-3px;left:0;width:28%;height:3px;background:linear-gradient(90deg,#1E9BCB,#F06A4A)}
     .lhx img{height:58px;display:block}.lhx-r{text-align:left;color:#1A4C9C;font-size:10px;line-height:1.5}.lhx-r b{display:block;font-size:12px;color:#24339A}
     .lhf{margin-top:14px;padding-top:5px;border-top:1px solid #c9d3ea;text-align:center;page-break-inside:avoid}.lhf img{height:36px}.foot{margin-top:4px;color:#777;font-size:9px;text-align:center}
     table{width:100%;border-collapse:collapse}thead{display:table-header-group}tfoot{display:table-footer-group}tr{page-break-inside:avoid;break-inside:avoid}
-    @page{margin:9mm;${opt.landscape ? "size:A4 landscape;" : ""}}${opt.css || ""}</style></head><body>
-    <div class="lhx"><img src="${LH_BRAND}" alt="مطاعم غاوي سمك" onerror="this.remove()"><div class="lhx-r"><b>${esc(title)}</b>${new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Riyadh" })}</div></div>
-    ${body}<div class="lhf"><img src="${LH_CONTACT}" alt="" onerror="this.remove()"></div><div class="foot">طُبع من موقع المدراء ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false })}</div>
+    @page{margin:7mm;${opt.landscape ? "size:A4 landscape;" : "size:A4;"}}html,body{height:auto}
+    .pgx{display:flex;flex-direction:column;min-height:${opt.landscape ? "186mm" : "272mm"}}.pgb{flex:0 0 auto}.pgx>.lhf{margin-top:auto;padding-top:4px}
+    @media screen{.pgx{min-height:96vh}}${opt.css || ""}</style></head><body>
+    <div class="pgx"><div class="lhx"><img src="${LH_BRAND}" alt="مطاعم غاوي سمك" onerror="this.remove()"><div class="lhx-r"><b>${esc(title)}</b>${new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Riyadh" })}</div></div>
+    <div class="pgb">${body}</div><div class="lhf"><img src="${LH_CONTACT}" alt="" onerror="this.remove()"><div class="foot">طُبع من موقع المدراء ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", hour12: false })}</div></div></div>
     <script>Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>print(),250))<\/script></body></html>`);
   w.document.close();
 }
@@ -3533,7 +3536,7 @@ function printReport(res) {
   if (!w) { toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
   const body = reportHtml(res).replace(/<div class="actions"[\s\S]*?<\/div><\/div>/, "</div>");
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(res.title)}</title>
-    <style>body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin:18px;color:#111}.t{font-size:18px;font-weight:800;color:#143e70}.s{color:#555;margin-bottom:8px}
+    <style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;margin:18px;color:#111}.t{font-size:18px;font-weight:800;color:#143e70}.s{color:#555;margin-bottom:8px}
     .rep-sum{padding:6px 10px;background:#f1f4f8;border-radius:6px;font-weight:700;margin:8px 0}table{width:100%;border-collapse:collapse;font-size:12px}
     th,td{border:1px solid #ccd5df;padding:4px 6px;text-align:center}td.n,th.n{direction:ltr;text-align:center}tr>td:first-child,tr>th:first-child{text-align:right}tr.h td{background:#eef2f7;font-weight:800}
     tr.t td{font-weight:800}tr.g td{font-weight:800;background:#e8f0fb}
@@ -5261,7 +5264,8 @@ function printPayroll() {
     ["بنك / مدد", fmt(S("bank"))], ["نقدي", fmt(S("cash"))], ...(S("carry") ? [["مرحّل لرصيدهم", fmt(S("carry"))]] : []), ["المتبقي من الذمم", fmt(S("debt_after"))]];
   const body = `<div class="pt"><h1>مسير رواتب شهر ${esc(hrPay.month_name)}</h1><div class="ps">عدد الموظفين ${L.length} • المعتمد ${L.filter(x => x.approved || x.paid).length} • المصروف ${L.filter(x => x.paid).length}</div></div>
     <div class="kp">${kp.map(([l, v, m]) => `<div class="k${m ? " m" : ""}"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
-    <table class="pay"><thead>
+    <table class="pay"><colgroup><col style="width:2.2%"><col style="width:15%"><col style="width:6%"><col style="width:6%"><col style="width:5.2%"><col style="width:5.2%"><col style="width:6.4%">
+      <col style="width:7.6%"><col style="width:6%"><col style="width:5.4%"><col style="width:5.6%"><col style="width:6.6%"><col style="width:6%"><col style="width:6%">${S("carry") ? '<col style="width:5.6%">' : ""}<col style="width:5.4%"><col></colgroup><thead>
       <tr><th rowspan="2">م</th><th rowspan="2" class="nm">الموظف</th><th rowspan="2">الراتب</th><th colspan="3" class="g1">الاستقطاعات والإضافات</th><th rowspan="2" class="hl">المستحق</th>
         <th colspan="3" class="g2">السلف والذمم</th><th rowspan="2">كفالة / خصم خاص</th><th rowspan="2" class="hl">الصافي</th><th colspan="${S("carry") ? 3 : 2}" class="g3">طريقة الصرف</th><th rowspan="2">الحالة</th><th rowspan="2" class="sg">التوقيع</th></tr>
       <tr><th class="g1">غياب / توقف</th><th class="g1">خصومات</th><th class="g1">حوافز</th><th class="g2">الرصيد السابق</th><th class="g2">المستقطع</th><th class="g2">المتبقي</th><th class="g3">بنك / مدد</th><th class="g3">نقدي</th>${S("carry") ? '<th class="g3">مرحّل</th>' : ""}</tr></thead>
@@ -5273,16 +5277,19 @@ function printPayroll() {
       <td></td><td>${fmt(S("debt"))}</td><td>${fmt(S("debt_after"))}</td><td>${fmt(S("guarantee"))}</td><td class="hl">${fmt(S("net"))}</td><td>${fmt(S("bank"))}</td><td>${fmt(S("cash"))}</td>${S("carry") ? `<td>${fmt(S("carry"))}</td>` : ""}<td></td><td></td></tr></tfoot></table>
     <div class="sig"><div><span>إعداد</span><i></i></div><div><span>مراجعة الحسابات</span><i></i></div><div><span>اعتماد المدير</span><i></i></div></div>`;
   printShell("مسير رواتب شهر " + hrPay.month_name, body, { landscape: true, css: `
-    .pt{display:flex;align-items:baseline;justify-content:space-between;margin:2px 0 8px}.pt h1{font-size:18px;margin:0;color:#1A4C9C}.ps{font-size:11px;color:#5b6b85}
-    .kp{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.kp .k{flex:1;min-width:95px;border:1px solid #d5ddef;border-radius:8px;padding:5px 8px;background:#f6f8fd}
-    .kp .k span{display:block;font-size:9.5px;color:#5b6b85}.kp .k b{font-size:13px;color:#14213d}.kp .k.m{background:#1A4C9C;border-color:#1A4C9C}.kp .k.m span,.kp .k.m b{color:#fff}
-    table.pay{font-size:10.5px}table.pay th,table.pay td{border:1px solid #cfd8ea;padding:4px 5px;text-align:center;vertical-align:middle}
-    table.pay thead th{background:#1A4C9C;color:#fff;font-weight:700;font-size:10px}table.pay thead th.g1{background:#2b5fae}table.pay thead th.g2{background:#c0504d}table.pay thead th.g3{background:#1E8F86}
+    .lhx{margin:0 0 6px}.lhx img{height:46px}.lhf{margin-top:8px;padding-top:3px}.lhf img{height:28px}
+    .pt{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px}.pt h1{font-size:15px;margin:0;color:#1A4C9C}.ps{font-size:9.5px;color:#5b6b85}
+    .kp{display:flex;flex-wrap:nowrap;gap:5px;margin-bottom:7px}.kp .k{flex:1;min-width:0;border:1px solid #d5ddef;border-radius:7px;padding:3px 7px;background:#f6f8fd}
+    .kp .k span{display:block;font-size:8.5px;color:#5b6b85;white-space:nowrap}.kp .k b{font-size:11.5px;color:#14213d}.kp .k.m{background:#1A4C9C;border-color:#1A4C9C}.kp .k.m span,.kp .k.m b{color:#fff}
+    table.pay{font-size:10.2px;table-layout:fixed;width:100%}table.pay th,table.pay td{border:1px solid #cfd8ea;padding:5px 2px;text-align:center;vertical-align:middle;overflow:hidden}
+    table.pay td{white-space:nowrap}table.pay td.nm{white-space:normal;line-height:1.25}
+    table.pay thead th{background:#1A4C9C;color:#fff;font-weight:700;font-size:8.8px;line-height:1.2}table.pay thead th.g1{background:#2b5fae}table.pay thead th.g2{background:#c0504d}table.pay thead th.g3{background:#1E8F86}
     table.pay thead th.hl{background:#0f3270}table.pay td.hl{background:#eef3fc;font-weight:700}table.pay td.nm,table.pay th.nm{text-align:right;min-width:150px}
     table.pay td small{display:block;color:#6b7a93;font-size:8.5px;font-weight:400}table.pay tbody tr:nth-child(even) td{background:#fafbfe}table.pay tbody tr:nth-child(even) td.hl{background:#e6edf9}
     table.pay tfoot td{background:#e3eafa;font-weight:800;border-top:2px solid #1A4C9C}td.sg,th.sg{width:70px}.cr{color:#1e7d4f}.dr{color:#b23b3b}
     .st{display:inline-block;padding:1px 6px;border-radius:9px;font-size:9px;font-weight:700}.st.ok{background:#dff3e8;color:#1e7d4f}.st.ap{background:#e3ecfb;color:#1A4C9C}.st.no{background:#fff1dc;color:#9a5b00}
-    .sig{display:flex;justify-content:space-between;gap:30px;margin-top:26px;page-break-inside:avoid}.sig div{flex:1;text-align:center;font-size:11px;color:#14213d}.sig i{display:block;border-bottom:1px solid #8a97b0;height:34px}` });
+    table.pay td.nm,table.pay th.nm{min-width:0}table.pay td small{font-size:7.8px}
+    .sig{display:flex;justify-content:space-between;gap:30px;margin:22px 0 30px;page-break-inside:avoid}.sig div{flex:1;text-align:center;font-size:10.5px;font-weight:700;color:#14213d}.sig i{display:block;border-bottom:1px solid #8a97b0;height:30px}` });
 }
 $("hpCsv").onclick = () => hrPay && exportCsv(payReport());
 function payDialog(id) {
