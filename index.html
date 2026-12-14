@@ -1920,7 +1920,7 @@ async function stFetchData(f, t) {
 }
 // تقارير طلبات واتساب ومتجر زد (من جداول الطلبات في الموقع)
 // ----- صفحة المطعم: الطلبات الواردة من order.html (qr_orders رقم الطاولة 0) -----
-const LP_BASE = "https://ghawisamak-stack.github.io/", LP_ORDER = new URL("order.html", location.href).href;
+const LP_BASE = "https://www.ghawisamak.com/", LP_ORDER = new URL("order.html", location.href).href;
 let lpDirtyMap = {}, lpSettings = null;
 const lpSrc = p => (p.src || "") === "landing" ? "صفحة الهبوط" : p.src ? p.src : "رابط مباشر / واتساب";
 async function lpFetch(f, t) {
@@ -2070,7 +2070,7 @@ async function extLocalReport(key, p) {
   const f = p.from, t = p.to, r2 = v => Math.round(Number(v || 0) * 100) / 100;
   const base = { title: REP_INDEX[key][1], sub: `${f} ← ${t} • من فواتير Apex` };
   await stLoadCfg().catch(() => {});
-  const heavy = ["local:x_decision", "local:x_price", "local:x_items", "local:x_hours", "local:x_value", "local:x_cats"].includes(key);
+  const heavy = ["local:x_decision", "local:x_price", "local:x_items", "local:x_hours", "local:x_value", "local:x_cats", "local:x_cost", "local:x_need"].includes(key);
   if (heavy && (new Date(t) - new Date(f)) / 864e5 > 120) throw new Error("أقصى فترة لهذا التقرير 120 يوم — اختر فترة أقصر");
   if (heavy) {
     await stLoadLists();
@@ -2090,6 +2090,44 @@ async function extLocalReport(key, p) {
               const after = i.plat * (1 - c.comm / 100) - (i.q ? i.dl / i.q : 0), ok = after >= i.rest;
               rows.push([i.name, r2(i.q), r2(i.plat), r2(i.rest), r2(i.diff), r2(i.pct) + "%", r2(after), !(c.comm || c.deliv) ? "—" : ok ? "يغطي التكاليف" : "ارفع السعر", !(c.comm || c.deliv) || ok ? "" : Math.ceil(i.rest * (1 + need / 100))]); styles.push(""); });
             return [rows, styles]; })()); }) });
+    }
+    if (key === "local:x_cost" || key === "local:x_need") {
+      await costLoad();
+      const tabs = [], sum = [];
+      D.stores.forEach(c => {
+        const cr = c.comm / 100, k = c.plat ? (c.delivAmt + c.feeAmt) / c.plat : 0, rows = [], st = []; let last = null, T = { pv: 0, sp: 0, rp: 0, rq: 0, n: 0 };
+        const its = c.items.map(i => ({ i, co: costOf(Object.keys(i.vars)[0] || i.name) || costOf(i.name) })).sort((a, b) => String(a.i.cat).localeCompare(String(b.i.cat), "ar") || b.i.v - a.i.v);
+        its.forEach(({ i, co }) => {
+          if ((i.cat || "غير مصنف") !== last) { last = i.cat || "غير مصنف"; rows.push(["📂 " + last, ...Array(key === "local:x_cost" ? 9 : 9).fill("")]); st.push("H"); }
+          const cost = co ? co.cost : null, sP = cost == null ? null : i.plat * (1 - cr) - cost, rP = cost == null || i.rest == null ? null : i.rest - cost;
+          if (key === "local:x_cost") {
+            rows.push([i.name, r3(i.q), r2(i.plat), i.rest == null ? "" : r2(i.rest), cost == null ? "⚠" : r2(cost), sP == null ? "" : r2(sP), sP == null ? "" : r2(sP / i.plat * 100) + "%", rP == null ? "" : r2(rP), rP == null || !i.rest ? "" : r2(rP / i.rest * 100) + "%", sP == null || rP == null ? "" : r2((sP - rP) * i.q)]); st.push("");
+            if (sP != null) { T.pv += i.plat * i.q; T.sp += sP * i.q; T.n++; if (rP != null) { T.rp += rP * i.q; T.rq += i.rest * i.q; } }
+          } else {
+            const den = 1 - cr - k, p0 = cost == null || den <= 0 ? null : cost / den, p1 = i.rest == null || den <= 0 ? null : i.rest / den, ceil = v => Math.ceil(v);
+            rows.push([i.name, r3(i.q), r2(i.plat), i.rest == null ? "" : r2(i.rest), cost == null ? "⚠" : r2(cost), p0 == null ? "" : ceil(p0), p0 == null ? "" : r2(Math.max(0, p0 - i.plat)), p1 == null ? "" : ceil(p1), p1 == null ? "" : r2(Math.max(0, p1 - i.plat)),
+              p0 == null ? "بدون تكلفة" : i.plat < p0 ? "🔴 خسارة — ارفع فوراً" : p1 != null && i.plat < p1 ? "🟠 أقل من ربح المطعم" : "🟢 جيد"]); st.push("");
+            if (p0 != null) { T.n++; if (i.plat < p0) T.sp++; if (p1 != null && i.plat < p1) T.rp++; }
+          }
+        });
+        if (key === "local:x_cost") {
+          const dTot = c.delivAmt + c.feeAmt;
+          rows.push(["إجمالي الأصناف ذات التكلفة", "", r2(T.pv), "", "", r2(T.sp), T.pv ? r2(T.sp / T.pv * 100) + "%" : "", r2(T.rp), T.rq ? r2(T.rp / T.rq * 100) + "%" : "", r2(T.sp - T.rp)]); st.push("T");
+          if (dTot) { rows.push([`🛵 التوصيل والرسوم: ${c.n} طلب × ${fmt(c.fee + c.deliv * c.freePct / 100)}`, "", "", "", "", r2(-dTot), "", "", "", r2(-dTot)]); st.push(""); }
+          rows.push(["صافي ربح المتجر بعد التوصيل", "", "", "", "", r2(T.sp - dTot), T.pv ? r2((T.sp - dTot) / T.pv * 100) + "%" : "", r2(T.rp), "", r2(T.sp - dTot - T.rp)]); st.push("G");
+          tabs.push(lrT(`${c.name} — عمولة ${c.comm}%`, ["الصنف", "الكمية", "سعر المنصة", "سعر المطعم", "تكلفة الوحدة", "ربح الوحدة في المتجر", "نسبة الربح في المتجر", "ربح الوحدة في المطعم", "نسبة الربح في المطعم", "الفرق × الكمية"], [false, true, true, true, true, true, false, true, false, true], rows, st));
+          sum.push([c.name, c.n, r2(T.pv), r2(T.sp), r2(dTot), r2(T.sp - dTot), T.pv ? r2((T.sp - dTot) / T.pv * 100) + "%" : "", r2(T.rp), T.rq ? r2(T.rp / T.rq * 100) + "%" : "", r2(T.sp - dTot - T.rp)]);
+        } else {
+          tabs.push(lrT(`${c.name} — عمولة ${c.comm}% + توصيل ${r2(k * 100)}% من المبيعات`, ["الصنف", "الكمية", "سعر المنصة الحالي", "سعر المطعم", "التكلفة", "أقل سعر بدون خسارة", "الزيادة المطلوبة", "سعر يحقق ربح المطعم", "الزيادة لربح المطعم", "الحالة"], [false, true, true, true, true, true, true, true, true, false], rows, st));
+          sum.push([c.name, `${c.comm}%`, r2(k * 100) + "%", T.n, T.sp, T.rp]);
+        }
+      });
+      if (key === "local:x_cost") {
+        tabs.unshift(lrT("ملخص", ["المتجر", "الطلبات", "المبيعات بأسعار المنصة", "ربح الأصناف بعد العمولة", "التوصيل والرسوم", "صافي الربح في المتجر", "نسبة الربح", "ربح نفس الكميات في المطعم", "نسبة ربح المطعم", "الفرق"], [false, true, true, true, true, true, false, true, false, true], sum));
+        return Object.assign(base, { summary: "الربح = السعر − التكلفة (من Apex أو غاوي سمك) − العمولة على سعر المنصة؛ والتوصيل يُخصم مرة واحدة لكل طلب في الإجمالي. الأصناف بلا تكلفة (⚠) لا تدخل في المجاميع." + (costDB.err ? " ⚠ شغّل SQL 32 وجسر 2.1 لقراءة تكاليف Apex." : ""), tables: tabs });
+      }
+      tabs.unshift(lrT("ملخص", ["المتجر", "العمولة", "التوصيل كنسبة من المبيعات", "أصناف بتكلفة", "🔴 بخسارة", "🟠 أقل من ربح المطعم"], [false, false, false, true, true, true], sum));
+      return Object.assign(base, { summary: "أقل سعر بدون خسارة = التكلفة ÷ (1 − العمولة − نسبة التوصيل). سعر يحقق ربح المطعم = سعر المطعم ÷ (1 − العمولة − نسبة التوصيل) — أي يصلك بعد العمولة والتوصيل نفس ما يصلك من بيعه في المطعم. نسبة التوصيل = (عدد الطلبات × رسوم التوصيل) ÷ مبيعات المتجر.", tables: tabs });
     }
     if (key === "local:x_value") {
       const tabs = [], sumRows = [];
@@ -2544,7 +2582,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.7";
+const LATEST_POS = "6.8";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -3097,12 +3135,12 @@ async function loadOffers() {
 }
 $("oNew").onclick = () => offerForm();
 // ----- رابط صفحة المطعم (صفحة الهبوط) -----
-const LS_URL = "https://ghawisamak-stack.github.io/", LS_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABRUlEQVR42u2ZW27CQBAEuyLuf+XKx86sQYqUAzRGNmD2h9Zsv4z55/jJd0XvirgD4j2Nz1278HgNCiEGkiDBezd9eITz7xGDD0KxeUeRSAaRL8MMJIkU4/FaKj1vHlDYz9X68vmq1ZcPusDZL/b6D515eEbD57c+PoWLAEOpo7h08mniug1DJKu7FOqtB4whVgyiA0uj/8AECNwNE1zN7cLjmFGcc/aL4apw3XxwrSkK68m0NL9IBI8p3ZSrROnNLyfvs2LLOpJGv/54Mh/vPoHGQr3lzAcbZxwCoY8/WPacy2jLvdiHxyrKWNM3uTWY0nzribYuMGtNmvv1p1a/Mbe5Xx+1nV2TSr/+c3I9UwU95TqbZCrz/umRHdGdMHcw6u3XxY/6lNY+yDfTzrUl86UPD94evqz34LbKjf3H9/n+d8Xfxy/U38zQE82FtwAAAABJRU5ErkJggg==";
+const LS_URL = "https://www.ghawisamak.com/", LS_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAAB3UlEQVR4Xu1Zi27CMAyMp/3/L3u6OzsNiNFJmCohMxRFUVU77p1fmLcT+Tq74f+OO/kkjzVPgLjHGot27H7Sac/P8t2azm78OBfciN0/PONcyzp3wB/N4vRwgbk5/ZK765yl3FKjc9xcK0m5locyoRZxBUwZvLGbP8iXHjzJkbhyd8I394tUWAp/BBxIlO6NTpkKLes8Q7mEgqUi6Y2sc5YiSwUP/JIpiiFmuLAq0nIis2hRDeb48hNFmWMbX9+sHku+gCjWEEFInIFGs7y5a+xgfmkmlCRnkjqMJdfYMZMWlWEqUi2bGLHINvSH4mmvxjKOAi37xVPxpROEPoBr0NUp+c6E5OdSZSnP79m0qADB3o58iSKMlQcBgSSTje6G+FBupVci1SqeZN3uZSi8BuuvamH/4jx9hBGUZQEVUqiKla9aeo0dnI+xyWe17sy7ARCVqNfYMZUWQiJJQupkE7MdPsb+liE10szR60715p5KhaXHbFDZtXMFGNkwvwzz9UgqKt0VPJBxK7y+zjNu5usEi8aFbO34N8w6Z6m2VFmWM0NNQ8ifai2PZUYtAQswJTPMnv7gNIwxwzkjjLGyAsqMb+59GBvyC5Ot/pBKruzX3w71xxu9vhfGPum0P3gUsgHrJSQzAAAAAElFTkSuQmCC";
 const LS_MSG = "أهلاً بك في مطاعم غاوي سمك 🐟\nسمك طازج يومياً… مقلي، مشوي، سنجاري أو زيت وليمون، وصواني تكفي العائلة 🍽\n\nشوف المنيو بالصور والأسعار واطلب أونلاين بضغطة — توصيل أو استلام:\n{link}\n\nاحفظ الرابط عندك، وطلبك القادم صار أسهل 👌\n#لو_ناوي_روح_لـ_غاوي";
 function lsInit() {
   if (lsInit.done) return; lsInit.done = true;
   let saved = {}; try { saved = JSON.parse(localStorage.getItem("gs_ls") || "{}"); } catch (e) {}
-  $("lsUrl").value = saved.url || LS_URL; $("lsMsg").value = saved.msg || LS_MSG;
+  $("lsUrl").value = (saved.url && !/ghawisamak-stack\.github\.io\/?$/.test(saved.url)) ? saved.url : LS_URL; $("lsMsg").value = saved.msg || LS_MSG;
   $("lsQr").src = LS_QR; $("lsQrDl").href = LS_QR;
   const url = () => $("lsUrl").value.trim() || LS_URL, text = () => { const m = $("lsMsg").value.trim() || LS_MSG; return m.includes("{link}") ? m.replace("{link}", url()) : m + "\n" + url(); };
   const keep = () => { try { localStorage.setItem("gs_ls", JSON.stringify({ url: $("lsUrl").value.trim(), msg: $("lsMsg").value })); } catch (e) {} };
@@ -7317,11 +7355,11 @@ function kindAct(k) {
 // =====================================================================
 const REP_GROUP = {
   rep_sales: ["local:compare", "local:yoy", "local:weekday", "local:monthly", "cashier", "sales:DailySummary", "sales:ByHour", "sales:PaymentTypes", "sales:OrderTypes", "sales:Discounts", "sales:Returns"],
-  rep_menu: ["local:abc", "local:movers", "sales:ItemSales", "sales:SingleItem", "sales:CategorySales", "sales:ReturnedItems", "sales:MaterialUsage", "stock.fish", "stock.materials"],
+  rep_menu: ["local:item_profit", "local:item_cost", "local:abc", "local:movers", "sales:ItemSales", "sales:SingleItem", "sales:CategorySales", "sales:ReturnedItems", "sales:MaterialUsage", "stock.fish", "stock.materials"],
   rep_acc: ["local:profit", "local:expmonth", "acc.income", "acc.balance", "acc.trial", "acc.ledger", "acc.journal", "acc.vat", "sales:Expenses"],
   rep_sup: ["local:purch", "sales:Purchases", "sales:MaterialUsage"],
   rep_cus: ["local:delivery", "sales:TopCustomers", "sales:Discounts"],
-  rep_stores: ["local:x_value", "local:x_cats", "local:x_decision", "local:x_price", "local:x_profit", "local:x_monthly", "local:x_items", "local:x_weekday", "local:x_hours", "local:delivery"],
+  rep_stores: ["local:x_cost", "local:x_need", "local:x_value", "local:x_cats", "local:x_decision", "local:x_price", "local:x_profit", "local:x_monthly", "local:x_items", "local:x_weekday", "local:x_hours", "local:delivery"],
   rep_wa: ["local:wa_daily", "local:wa_customers", "local:wa_hours", "local:wa_status"],
   rep_zid: ["local:zid_daily", "local:zid_hours", "local:zid_status"],
   rep_lp: ["local:lp_daily", "local:lp_items", "local:lp_customers", "local:lp_hours", "local:lp_zones"]
@@ -7332,6 +7370,10 @@ const LOCAL_REPORTS = [
   ["local:yoy", "📅 مقارنة بنفس الفترة من السنوات السابقة", "نسبة النمو والاتجاه العام: نفس التواريخ في كل سنة سابقة (البرنامجين + الدفتر)", "month", "years"],
   ["local:weekday", "📆 أداء أيام الأسبوع", "متوسط مبيعات كل يوم من أيام الأسبوع — لتخطيط العمالة والمشتريات", "quarter"],
   ["local:monthly", "📊 الاتجاه الشهري", "مبيعات كل شهر للبرنامجين والمصروفات والنمو", "year"],
+  ["local:item_profit", "💹 ربحية الأصناف حسب التكلفة", "مبيعات كل صنف في البرنامجين، تكلفته من Apex (المكونات أو سعر الشراء) أو من غاوي سمك، والربح ونسبته — مجمعة حسب القسم", "month"],
+  ["local:item_cost", "🧾 تكلفة الأصناف ومكوناتها", "تكلفة كل صنف بيع من مكوناته في Apex مع سعر البيع وهامش الربح، وتفاصيل المكونات", "month"],
+  ["local:x_cost", "💹 ربح الصنف في المتاجر مقابل البرامج", "لكل صنف: الربح بعد التكلفة والعمولة في كل متجر مقابل ربحه في المطعم، ونسبة الربح لكل منهما — والتوصيل في الإجمالي", "month"],
+  ["local:x_need", "🎯 الزيادة المطلوبة على أسعار المتاجر", "السعر الأدنى في كل متجر لتفادي الخسارة (التكلفة + العمولة + التوصيل) والسعر الذي يحقق نفس ربح المطعم، والزيادة المطلوبة لكل صنف", "month"],
   ["local:abc", "⭐ تحليل ABC للأصناف", "الأصناف التي تصنع 80% من المبيعات (A) والأصناف الضعيفة (C)", "month"],
   ["local:movers", "🔺🔻 الأصناف الصاعدة والمتراجعة", "مقارنة مبيعات كل صنف بالفترة السابقة", "month"],
   ["local:profit", "💹 صافي النقدية اليومي", "المبيعات (البرنامجين) − مصروفات الدفتر ومصروفات البرنامج لكل يوم ونسبة المصروفات", "month"],
@@ -7406,6 +7448,46 @@ async function lrLedger(f, t) {
   const q = book => all(() => { let x = sb.from("branch_ledger").select("entry_date,kind,description,item,category,amount,status").gte("entry_date", f).lte("entry_date", t); return book ? x.eq("book", "cash") : x; });
   try { return (await q(true)).filter(r => r.status !== "rejected"); }
   catch (e) { try { return (await q(false)).filter(r => r.status !== "rejected"); } catch (e2) { return []; } }
+}
+// ===== تكلفة الأصناف =====
+let costDB = null;
+async function costLoad(force) {
+  if (costDB && !force) return costDB;
+  const D = { items: [], rec: [], byCode: {}, byName: {}, recOf: {}, err: "" };
+  try {
+    const [it, rc] = await Promise.all([all(() => sb.from("apex_item_costs").select("*")), all(() => sb.from("apex_recipes").select("*"))]);
+    D.items = it; D.rec = rc;
+  } catch (e) { D.err = e.message || String(e); }
+  try { if (!catalog) await loadCatalog(); } catch (e) {}
+  D.items.forEach(r => { (D.byCode[r.item_code] = D.byCode[r.item_code] || []).push(r);
+    const full = (r.item_name || "") + (r.size_name ? " - " + r.size_name : "");
+    [ttKey(full), ttKey(mergeName(full)), ttKey(r.item_name || "")].forEach((k, i) => { if (k && (!D.byName[k] || i === 0)) D.byName[k] = r; }); });
+  D.rec.forEach(g => (D.recOf[g.main_code + "|" + g.main_size] = D.recOf[g.main_code + "|" + g.main_size] || []).push(g));
+  return costDB = D;
+}
+// سعر شراء صنف (خامة) بوحدة/مقاس محدد
+function costUnit(code, unit, size) {
+  const L = (costDB.byCode[code] || []); const r = L.find(x => x.unit_id === unit && x.size_id === size) || L.find(x => x.size_id === size) || L.find(x => n2(x.pur_price) > 0) || L[0];
+  return r ? n2(r.pur_price) : 0;
+}
+// تكلفة صنف مجمع من مكوناته (تدعم المكونات المجمعة حتى 4 مستويات)
+function costRecipe(code, size, depth = 0) {
+  const G = costDB.recOf[code + "|" + size] || costDB.recOf[code + "|0"];
+  if (!G || depth > 4) return null;
+  const lines = G.map(g => { const sub = costRecipe(g.comp_code, g.comp_size, depth + 1), u = sub ? sub.cost : costUnit(g.comp_code, g.comp_unit, g.comp_size) || n2(g.price), c = n2(g.qty) * u;
+    const nm = ((costDB.byCode[g.comp_code] || [])[0] || {}).item_name || g.comp_code; return { name: nm, qty: n2(g.qty), unit: u, cost: c, sub: !!sub }; });
+  return { cost: lines.reduce((a, x) => a + x.cost, 0), lines };
+}
+// تكلفة الوحدة المباعة بالاسم كما يظهر في المبيعات (مثل «بلطي - مقلي» أو «وجبة بلطي»)
+function costOf(name) {
+  if (!costDB) return null;
+  const k = ttKey(name), r = costDB.byName[k] || costDB.byName[ttKey(mergeName(name))];
+  if (r) { const rc = costRecipe(r.item_code, r.size_id);
+    if (rc && rc.cost > 0) return { cost: rc.cost, src: "مكونات Apex", lines: rc.lines, code: r.item_code };
+    if (n2(r.pur_price) > 0) return { cost: n2(r.pur_price), src: "سعر الشراء في Apex", code: r.item_code }; }
+  if (catalog) { const p = catalog.prods.find(x => ttKey(x.name_ar) === k) || catalog.prods.find(x => ttKey(mergeName(x.name_ar)) === ttKey(mergeName(name)));
+    if (p && n2(p.cost_price) > 0) return { cost: n2(p.cost_price), src: "تكلفة غاوي سمك" }; }
+  return null;
 }
 async function lrItems(f, t) {
   const [pos, apex] = await Promise.all([
@@ -7511,6 +7593,37 @@ async function localReport(key, p) {
     const rows = Object.keys(m).sort().map(k => { const y = m[k], tot = y.pos + y.apex, g = prev == null ? "—" : lrPct(tot, prev) + "%"; prev = tot;
       return [k, r2(y.pos), r2(y.apex), r2(tot), y.n, r2(y.days.size ? tot / y.days.size : 0), r2(y.exp), r2(tot - y.exp), g]; });
     return Object.assign(base, { tables: [lrT("الأشهر", ["الشهر", "غاوي سمك", "Apex", "الإجمالي", "الطلبات", "متوسط اليوم", "مصروفات الدفتر", "الصافي", "النمو"], [false, true, true, true, true, true, true, true, true], rows)] });
+  }
+  if (key === "local:item_profit") {
+    await costLoad();
+    const m = Object.values(await lrItems(f, t)), M = {};
+    m.forEach(x => { const nm = mergeName(x.name), k = ttKey(nm), y = M[k] || (M[k] = { name: nm, cat: x.cat || "", q: 0, v: 0, c: 0, cq: 0, src: {}, n: 0 }); y.q += x.q; y.v += x.v; y.n++;
+      const c = costOf(x.name); if (c) { y.c += c.cost * x.q; y.cq += x.q; y.src[c.src] = 1; } if (!y.cat && x.cat) y.cat = x.cat; });
+    const { G } = itemsGrouped(Object.values(M), false, i => i.v, () => ({ q: 0, v: 0, c: 0, cq: 0, n: 0 })), rows = [], st = [];
+    const line = (nm, q, v, c, cq, src, sty) => { const has = cq > 0, cost = has ? c * (q / cq) : null, pr = has ? v - cost : null;
+      rows.push([nm, r3(q), r2(v), q ? r2(v / q) : "", has ? r2(c / cq) : "", has ? r2(cost) : "", has ? r2(pr) : "", has && v ? r2(pr / v * 100) + "%" : "—", src]); st.push(sty); };
+    let T = { q: 0, v: 0, c: 0, cq: 0, vc: 0 };
+    G.forEach(([cat, its]) => { const vs = its.filter(i => i.cq > 0), cc = vs.reduce((a, i) => a + i.c * (i.q / i.cq), 0), vv = vs.reduce((a, i) => a + i.v, 0);
+      rows.push(["📂 " + cat, "", r2(its.reduce((a, i) => a + i.v, 0)), "", "", vs.length ? r2(cc) : "", vs.length ? r2(vv - cc) : "", vv ? r2((vv - cc) / vv * 100) + "%" : "—", `${vs.length}/${its.length} بتكلفة`]); st.push("H");
+      its.forEach(i => line(i.name, i.q, i.v, i.c, i.cq, Object.keys((M[ttKey(i.name)] || {}).src || {}).join("، ") || "⚠ بدون تكلفة", "")); T.v += its.reduce((a, i) => a + i.v, 0); T.c += cc; T.vc += vv; });
+    rows.push(["الإجمالي (للأصناف ذات التكلفة)", "", r2(T.vc), "", "", r2(T.c), r2(T.vc - T.c), T.vc ? r2((T.vc - T.c) / T.vc * 100) + "%" : "—", ""]); st.push("G");
+    const noC = Object.values(M).filter(i => !i.cq);
+    return Object.assign(base, { summary: (costDB.err ? "⚠ لم تُقرأ تكاليف Apex (شغّل ملف SQL رقم 32 وجسر Apex 2.1) — " : "") + `ربح الأصناف ذات التكلفة ${fmt(T.vc - T.c)} ر.س من مبيعات ${fmt(T.vc)} (${T.vc ? r2((T.vc - T.c) / T.vc * 100) : 0}%) • ${noC.length} صنف بدون تكلفة (${fmt(noC.reduce((a, i) => a + i.v, 0))} ر.س) — أدخل تكلفتها في Apex أو في شاشة الأصناف. التسويات مدمجة.`,
+      tables: [lrT("ربحية الأصناف", ["الصنف", "الكمية", "المبيعات", "متوسط السعر", "تكلفة الوحدة", "إجمالي التكلفة", "الربح", "نسبة الربح", "مصدر التكلفة"], [false, true, true, true, true, true, true, false, false], rows, st)] });
+  }
+  if (key === "local:item_cost") {
+    await costLoad();
+    if (costDB.err) return Object.assign(base, { summary: "⚠ لم تُقرأ تكاليف Apex — شغّل ملف SQL رقم 32 في Supabase وحدّث جسر Apex إلى 2.1 ثم «2- إرسال الآن»", tables: [] });
+    const sell = costDB.items.filter(r => n2(r.sale_price) > 0 || costDB.recOf[r.item_code + "|" + r.size_id] || costDB.recOf[r.item_code + "|0"]);
+    const rows = [], st = []; let last = null;
+    sell.sort((a, b) => String(a.cat_name).localeCompare(String(b.cat_name), "ar") || String(a.item_name).localeCompare(String(b.item_name), "ar")).forEach(r => {
+      const rc = costRecipe(r.item_code, r.size_id), cost = rc && rc.cost > 0 ? rc.cost : n2(r.pur_price), sale = n2(r.sale_price);
+      if ((r.cat_name || "غير مصنف") !== last) { last = r.cat_name || "غير مصنف"; rows.push(["📂 " + last, "", "", "", "", "", ""]); st.push("H"); }
+      rows.push([(r.item_name || r.item_code) + (r.size_name ? " - " + r.size_name : ""), r.unit_name || "", sale ? r2(sale) : "", cost ? r2(cost) : "", sale && cost ? r2(sale - cost) : "", sale && cost ? r2((sale - cost) / sale * 100) + "%" : "—", rc ? `مكونات (${rc.lines.length})` : cost ? "سعر الشراء" : "⚠ بدون تكلفة"]); st.push(rc ? "T" : "");
+      if (rc) rc.lines.forEach(l => { rows.push(["   ↳ " + l.name + (l.sub ? " (مجمع)" : ""), "", "", r2(l.cost), "", "", `${r3(l.qty)} × ${r2(l.unit)}`]); st.push(""); });
+    });
+    return Object.assign(base, { sub: "من Apex: سعر الشراء ومكونات الأصناف المجمعة", summary: `${sell.length} صنف/مقاس • ${costDB.rec.length} سطر مكونات • التكلفة = مجموع (كمية المكون × سعر شرائه)، والمكون المجمع يُحسب من مكوناته`,
+      tables: [lrT("التكلفة والهامش", ["الصنف", "الوحدة", "سعر البيع", "التكلفة", "الربح", "نسبة الربح", "المصدر / الكمية × السعر"], [false, false, true, true, true, false, false], rows, st)] });
   }
   if (key === "local:abc") {
     const m = Object.values(await lrItems(f, t)).sort((a, b) => b.v - a.v), tot = m.reduce((s, x) => s + x.v, 0);
