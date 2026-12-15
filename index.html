@@ -132,6 +132,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   .btn.sm { padding: 8px 12px; font-size: .9rem; }
   .btn.green { background: var(--green); } .btn.red { background: var(--red); } .btn.amber { background: var(--amber); color: #222; } .btn.gray { background: #9aa5ad; }
   input.price { width: 96px; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px; direction: ltr; text-align: left; font-weight: 700; }
+  .csrc { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; } .csrc.m { color: #c77700; font-weight: 700; } .csrc.a { color: #1E9BCB; }
   input.price.changed, input.txt.changed { border-color: var(--amber); background: #fff7e6; color: #222; }
   input.txt { width: 100%; min-width: 120px; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px; }
   tr.size td:first-child { padding-inline-start: 26px; color: var(--muted); }
@@ -453,6 +454,7 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button id="refresh" title="تحديث">⟳</button>
     <button id="fxBtn" title="تشغيل/إيقاف حركة الأسماك">🐟</button>
     <span class="fz" dir="ltr"><button id="fzDown" title="تصغير الخط">A−</button><button id="fzUp" title="تكبير الخط">A+</button></span>
+    <button id="lpGoBtn" title="فتح صفحة المطعم (صفحة الهبوط) لمراجعتها">🌐</button>
     <button id="theme" title="الوضع الليلي">◐</button>
     <button id="changePwd" title="تغيير كلمة المرور">🔑</button>
     <button id="logout">خروج</button>
@@ -1106,6 +1108,11 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
       <div class="grid" id="lpCharts"><div class="card"><h2>📈 الطلبات يومياً</h2><div class="chart"><canvas id="lpChDay"></canvas></div></div>
         <div class="card"><h2>🛵 توصيل / استلام والمصدر</h2><div class="chart"><canvas id="lpChMode"></canvas></div></div></div>
       <h3 style="margin:14px 0 6px">🍽 الأكثر طلباً</h3><div class="scroll" id="lpItems" style="max-height:340px"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="head"><h2>👤 العملاء المسجلون في الصفحة <span class="tag" id="lpCustN"></span></h2><span class="note">يسجّل العميل برقم جواله واسمه (والإيميل اختياري) قبل الطلب</span></div>
+      <div class="toolbar"><input type="search" class="fld" id="lpCustQ" placeholder="🔍 الاسم أو الجوال أو الإيميل" style="flex:1"><button class="btn sm ghost" id="lpCustX">📤 Excel</button></div>
+      <div class="scroll" id="lpCust" style="max-height:420px"><div class="empty">…</div></div>
     </div>
     <div class="card" style="margin-top:12px">
       <div class="head"><h2>⚙ إعدادات الصفحة والطلب أونلاين</h2><span class="note">تُحفظ في برنامج الكاشير وتظهر في الصفحة خلال دقيقة تقريباً</span></div>
@@ -1921,6 +1928,7 @@ async function stFetchData(f, t) {
 // تقارير طلبات واتساب ومتجر زد (من جداول الطلبات في الموقع)
 // ----- صفحة المطعم: الطلبات الواردة من order.html (qr_orders رقم الطاولة 0) -----
 const LP_BASE = "https://www.ghawisamak.com/", LP_ORDER = new URL("order.html", location.href).href;
+$("lpGoBtn").onclick = () => window.open(LP_BASE + "?v=" + Date.now(), "_blank", "noopener");
 let lpDirtyMap = {}, lpSettings = null;
 const lpSrc = p => (p.src || "") === "landing" ? "صفحة الهبوط" : p.src ? p.src : "رابط مباشر / واتساب";
 async function lpFetch(f, t) {
@@ -1957,6 +1965,25 @@ async function lpLoad() {
   const IL = Object.values(I).sort((a, b) => b[1] - a[1]).slice(0, 25);
   $("lpItems").innerHTML = IL.length ? table(["الصنف", "الكمية", "عدد الطلبات"], IL.map(y => [esc(y[0]), fmtQ3(y[1]), y[2]]), [1, 2]) : '<div class="empty">لا توجد طلبات معتمدة في الفترة</div>';
   lpLoadSet();
+  lpCustLoad(L);
+}
+let lpCustRows = [];
+async function lpCustLoad(L) {
+  const O = {}; (L || []).forEach(x => { const k = String(x.p.phone || "").replace(/\D/g, "").replace(/^966/, "0"); if (!k) return; const o = O[k] || (O[k] = [0, 0]); if (x.ok) { o[0]++; o[1] += x.amt; } });
+  try { lpCustRows = (await all(() => sb.from("web_customers").select("*").order("last_seen", { ascending: false }))).map(c => Object.assign(c, { o: O[c.phone] || [0, 0] })); }
+  catch (e) { $("lpCust").innerHTML = `<div class="empty">⚠ ${/web_customers|does not exist|schema cache/.test(e.message || "") ? "شغّل ملف SQL رقم 33 في Supabase لتفعيل تسجيل العملاء" : esc(e.message || e)}</div>`; $("lpCustN").textContent = ""; return; }
+  $("lpCustQ").oninput = lpCustPaint;
+  $("lpCustX").onclick = () => exportCsv({ title: "عملاء صفحة المطعم", sub: new Date().toISOString().slice(0, 10), tables: [{ title: "العملاء", cols: ["الاسم", "الجوال", "الإيميل", "التسجيل من", "تاريخ التسجيل", "آخر دخول", "مرات الدخول", "طلبات الفترة", "قيمة طلبات الفترة"],
+    rows: lpCustF().map(c => [c.name, c.phone, c.email, c.src === "landing" ? "صفحة المطعم" : "صفحة الطلب", String(c.created_at).slice(0, 10), String(c.last_seen).slice(0, 10), c.visits, c.o[0], r2(c.o[1])]) }] });
+  lpCustPaint();
+}
+const lpCustF = () => { const q = ttKey($("lpCustQ").value); return lpCustRows.filter(c => !q || ttKey(c.name).includes(q) || String(c.phone).includes(q.replace(/\s/g, "")) || ttKey(c.email).includes(q)); };
+function lpCustPaint() {
+  const R = lpCustF(), wa = p => "https://wa.me/966" + String(p).replace(/^0/, "");
+  $("lpCustN").textContent = lpCustRows.length ? lpCustRows.length + " عميل" : "";
+  $("lpCust").innerHTML = R.length ? table(["العميل", "الجوال", "الإيميل", "من", "التسجيل", "آخر دخول", "الدخول", "طلبات الفترة", "قيمتها"],
+    R.map(c => [esc(c.name || "—"), `<a href="${wa(c.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(c.phone)}</a>`, c.email ? `<a href="mailto:${esc(c.email)}" dir="ltr">${esc(c.email)}</a>` : "—", c.src === "landing" ? "🌐 الصفحة" : "🛒 الطلب",
+      String(c.created_at).slice(0, 10), String(c.last_seen).slice(0, 10), c.visits, c.o[0] || "—", c.o[1] ? fmt(c.o[1]) : "—"]), [6, 7, 8]) : `<div class="empty">${lpCustRows.length ? "لا توجد نتائج" : "لا يوجد عملاء مسجلون بعد"}</div>`;
 }
 // الإعدادات: من برنامج الكاشير (admin.settings) — مجموعتا «الطلب أونلاين» و«التسويق»
 const LP_ZONES = ["OnlineFeeZ1", "OnlineFeeZ2", "OnlineFeeZ3", "OnlineFeeZ4", "OnlineFeeZ5"], LP_ZLAB = ["حتى 5 كم", "5 – 10 كم", "10 – 15 كم", "15 – 20 كم", "أكثر من 20 كم"];
@@ -2130,24 +2157,28 @@ async function extLocalReport(key, p) {
       return Object.assign(base, { summary: "أقل سعر بدون خسارة = التكلفة ÷ (1 − العمولة − نسبة التوصيل). سعر يحقق ربح المطعم = سعر المطعم ÷ (1 − العمولة − نسبة التوصيل) — أي يصلك بعد العمولة والتوصيل نفس ما يصلك من بيعه في المطعم. نسبة التوصيل = (عدد الطلبات × رسوم التوصيل) ÷ مبيعات المتجر.", tables: tabs });
     }
     if (key === "local:x_value") {
-      const tabs = [], sumRows = [];
+      await costLoad();
+      const tabs = [], sumRows = [], cU = i => { const co = costOf(Object.keys(i.vars || {})[0] || i.name) || costOf(i.name); return co ? co.cost : null; };
+      let tC = 0, tMiss = 0;
       D.stores.forEach(c => {
-        const { G } = itemsGrouped(c.items.map(i => ({ name: i.name, cat: i.cat, q: i.q, pv: i.q * i.plat, rv: i.q * (i.rest != null ? i.rest : 0), hasR: i.rest != null ? i.q : 0, dl: i.dl, ord: i.ord })), false, i => i.pv, () => ({ q: 0, pv: 0, rv: 0, hasR: 0, dl: 0, ord: 0 }));
-        const cr = c.comm / 100, rows = [], styles = [], line = (nm, q, pv, rv, dl, ord, sty) => { const com = pv * cr, net = pv - com;
-          rows.push([nm, r2(q), ord || "", q ? r2(pv / q) : "", q && rv ? r2(rv / q) : "", r2(pv), rv ? r2(rv) : "", rv ? r2(pv - rv) : "", r2(com), r2(net), rv ? r2(net - rv) : "", rv ? (net >= rv ? "✔" : "✖") : ""]); styles.push(sty); };
-        let T = { q: 0, pv: 0, rv: 0, dl: 0 };
-        G.forEach(([cat, its]) => { const t = its.reduce((a, i) => ({ q: a.q + i.q, pv: a.pv + i.pv, rv: a.rv + i.rv, dl: a.dl + i.dl }), { q: 0, pv: 0, rv: 0, dl: 0 }); line("📂 " + cat, t.q, t.pv, t.rv, t.dl, "", "H"); its.forEach(i => line(i.name, i.q, i.pv, i.rv, i.dl, i.ord, "")); T.q += t.q; T.pv += t.pv; T.rv += t.rv; T.dl += t.dl; });
-        line("إجمالي الأصناف", T.q, T.pv, T.rv, 0, c.n, "T");
+        const { G } = itemsGrouped(c.items.map(i => ({ name: i.name, cat: i.cat, q: i.q, pv: i.q * i.plat, rv: i.q * (i.rest != null ? i.rest : 0), hasR: i.rest != null ? i.q : 0, dl: i.dl, ord: i.ord, ...(u => ({ cv: u == null ? 0 : u * i.q, miss: u == null ? 1 : 0 }))(cU(i)) })), false, i => i.pv, () => ({ q: 0, pv: 0, rv: 0, hasR: 0, dl: 0, ord: 0, cv: 0, miss: 0 }));
+        const cr = c.comm / 100, rows = [], styles = [], line = (nm, q, pv, rv, dl, ord, sty, cv, miss) => { const com = pv * cr, net = pv - com;
+          rows.push([nm, r2(q), ord || "", q ? r2(pv / q) : "", q && rv ? r2(rv / q) : "", r2(pv), rv ? r2(rv) : "", rv ? r2(pv - rv) : "", r2(com), r2(net), rv ? r2(net - rv) : "", rv ? (net >= rv ? "✔" : "✖") : "",
+            cv ? r2(cv) + (miss ? " ⚠" : "") : miss ? "⚠ بدون تكلفة" : "", cv ? r2(net - cv) : ""]); styles.push(sty); };
+        let T = { q: 0, pv: 0, rv: 0, dl: 0, cv: 0, miss: 0 };
+        G.forEach(([cat, its]) => { const t = its.reduce((a, i) => ({ q: a.q + i.q, pv: a.pv + i.pv, rv: a.rv + i.rv, dl: a.dl + i.dl, cv: a.cv + i.cv, miss: a.miss + i.miss }), { q: 0, pv: 0, rv: 0, dl: 0, cv: 0, miss: 0 }); line("📂 " + cat, t.q, t.pv, t.rv, t.dl, "", "H", t.cv, t.miss); its.forEach(i => line(i.name, i.q, i.pv, i.rv, i.dl, i.ord, "", i.cv, i.miss)); T.q += t.q; T.pv += t.pv; T.rv += t.rv; T.dl += t.dl; T.cv += t.cv; T.miss += t.miss; });
+        line("إجمالي الأصناف", T.q, T.pv, T.rv, 0, c.n, "T", T.cv, T.miss);
+        tC += T.cv; tMiss += T.miss;
         // التوصيل (والرسوم الثابتة) مرة واحدة لكل طلب — الطلب قد يحتوي أكثر من صنف
         const dTot = c.delivAmt + c.feeAmt, netAll = T.pv * (1 - cr) - dTot, dTxt = [c.deliv ? `توصيل ${c.n} طلب × ${fmt(c.deliv)}${c.freePct < 100 ? ` × ${c.freePct}%` : ""} = ${fmt(c.delivAmt)}` : "", c.fee ? `رسوم ${c.n} طلب × ${fmt(c.fee)} = ${fmt(c.feeAmt)}` : ""].filter(Boolean).join(" + ");
-        if (dTot) { rows.push(["🛵 " + dTxt, "", c.n, "", "", "", "", "", "", r2(-dTot), "", ""]); styles.push(""); }
-        rows.push(["الصافي الواصل بعد العمولة والتوصيل", r2(T.q), c.n, "", "", r2(T.pv), r2(T.rv), r2(T.pv - T.rv), r2(T.pv * cr), r2(netAll), r2(netAll - T.rv), netAll >= T.rv ? "✔" : "✖"]); styles.push("G");
-        tabs.push(lrT(`${c.name} — عمولة ${c.comm}% على سعر المنصة${c.deliv ? ` • توصيل ${fmt(c.deliv)} لكل طلب` : ""}`, ["الصنف", "الكمية", "الطلبات", "سعر المنصة", "سعر المطعم", "القيمة بأسعار المنصة", "القيمة بأسعار المطعم", "الفرق", "العمولة", "الصافي بعد العمولة", "الصافي − قيمة المطعم", "مربح؟"], [false, true, true, true, true, true, true, true, true, true, true, false], rows, styles));
-        sumRows.push([c.name, c.n, r2(c.sales), r2(c.plat), r2(c.restAll), r2(c.commPct), r2(c.fee + c.deliv * c.freePct / 100), r2(c.delivAmt + c.feeAmt), r2(c.net), r2(c.net - c.restAll), c.restAll ? r2((c.net / c.restAll - 1) * 100) + "%" : "—"]);
+        if (dTot) { rows.push(["🛵 " + dTxt, "", c.n, "", "", "", "", "", "", r2(-dTot), "", "", "", r2(-dTot)]); styles.push(""); }
+        rows.push(["الصافي الواصل بعد العمولة والتوصيل", r2(T.q), c.n, "", "", r2(T.pv), r2(T.rv), r2(T.pv - T.rv), r2(T.pv * cr), r2(netAll), r2(netAll - T.rv), netAll >= T.rv ? "✔" : "✖", T.cv ? r2(T.cv) : "", T.cv ? r2(netAll - T.cv) : ""]); styles.push("G");
+        tabs.push(lrT(`${c.name} — عمولة ${c.comm}% على سعر المنصة${c.deliv ? ` • توصيل ${fmt(c.deliv)} لكل طلب` : ""}`, ["الصنف", "الكمية", "الطلبات", "سعر المنصة", "سعر المطعم", "القيمة بأسعار المنصة", "القيمة بأسعار المطعم", "الفرق", "العمولة", "الصافي بعد العمولة", "الصافي − قيمة المطعم", "مربح؟", "التكلفة الفعلية", "الربح الفعلي بعد العمولة والتكلفة"], [false, true, true, true, true, true, true, true, true, true, true, false, true, true], rows, styles));
+        sumRows.push([c.name, c.n, r2(c.sales), r2(c.plat), r2(c.restAll), r2(c.commPct), r2(c.fee + c.deliv * c.freePct / 100), r2(c.delivAmt + c.feeAmt), r2(c.net), r2(c.net - c.restAll), c.restAll ? r2((c.net / c.restAll - 1) * 100) + "%" : "—", T.cv ? r2(T.cv) : "—", T.cv ? r2(c.net - T.cv) : "—", T.cv && c.plat ? r2((c.net - T.cv) / c.plat * 100) + "%" : "—"]);
       });
       const tN = D.stores.reduce((s, c) => s + c.net, 0), tR = D.stores.reduce((s, c) => s + c.restAll, 0);
-      tabs.unshift(lrT("ملخص المتاجر", ["المتجر", "الطلبات", "المبيعات (Apex)", "بأسعار المنصة", "بأسعار المطعم", "العمولة", "التوصيل لكل طلب", "التوصيل = الطلبات × الرسوم", "الصافي الواصل", "الربح / الخسارة مقابل المطعم", "%"], [false, true, true, true, true, true, true, true, true, true, false], sumRows));
-      return Object.assign(base, { summary: `ما يصلك من المتاجر بعد العمولة والتوصيل ${fmt(tN)} مقابل ${fmt(tR)} لو بيعت نفس الكميات بأسعار المطعم ← ${tN >= tR ? "ربح" : "خسارة"} ${fmt(Math.abs(tN - tR))}. التوصيل محسوب مرة واحدة لكل طلب (عدد الطلبات × الرسوم). التسويات مدمجة والأصناف مجمعة حسب القسم.`, tables: tabs });
+      tabs.unshift(lrT("ملخص المتاجر", ["المتجر", "الطلبات", "المبيعات (Apex)", "بأسعار المنصة", "بأسعار المطعم", "العمولة", "التوصيل لكل طلب", "التوصيل = الطلبات × الرسوم", "الصافي الواصل", "الربح / الخسارة مقابل المطعم", "%", "التكلفة الفعلية", "صافي الربح بعد التكلفة", "نسبة الربح الفعلي"], [false, true, true, true, true, true, true, true, true, true, false, true, true, false], sumRows));
+      return Object.assign(base, { summary: `ما يصلك من المتاجر بعد العمولة والتوصيل ${fmt(tN)} مقابل ${fmt(tR)} لو بيعت نفس الكميات بأسعار المطعم ← ${tN >= tR ? "ربح" : "خسارة"} ${fmt(Math.abs(tN - tR))}.${tC ? ` • التكلفة الفعلية للأصناف ${fmt(tC)} ← صافي الربح الفعلي ${fmt(tN - tC)}${tMiss ? ` (⚠ ${tMiss} صنف بدون تكلفة — أدخلها في الأصناف والأسعار)` : ""}.` : " • ⚠ لا توجد تكاليف — شغّل جسر Apex 2.1 أو أدخل التكلفة في الأصناف والأسعار."} التوصيل محسوب مرة واحدة لكل طلب (عدد الطلبات × الرسوم). التسويات مدمجة والأصناف مجمعة حسب القسم.`, tables: tabs });
     }
     if (key === "local:x_cats") {
       const tabs = [];
@@ -2920,6 +2951,7 @@ let pCollapsed = new Set();
 function renderProducts() {
   loadProductImages();
   if (!catalog) return;
+  if (!costDB && !renderProducts.cl) { renderProducts.cl = true; costLoad().then(() => { if (!$("tblProducts").querySelector("input.changed")) renderProducts(); }).catch(() => {}); }
   const sel = $("pCat"), keep = sel.value;
   sel.innerHTML = '<option value="">كل المجموعات</option>' + sortedCats().map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("");
   sel.value = keep;
@@ -2943,12 +2975,12 @@ function renderProducts() {
         <td><div class="pname">${PIMG && PIMG.get(p.product_id) ? `<img class="pthumb" loading="lazy" src="${esc(PIMG.get(p.product_id))}" alt="" data-zoom="${esc(PIMG.get(p.product_id))}">` : '<span class="pthumb none">🐟</span>'}<div style="flex:1"><input class="txt" data-f="name_ar" value="${esc(p.name_ar)}" data-o="${esc(p.name_ar)}">${p.is_weighted ? ' <span class="tag">⚖ بالكيلو</span>' : ""}</div></div></td>
         <td class="hm"><input class="txt" data-f="name_en" value="${esc(p.name_en || "")}" data-o="${esc(p.name_en || "")}" dir="ltr"></td>
         <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(p.price)}" data-o="${Number(p.price)}"></td>
-        <td class="hm n" style="color:var(--muted)">${Number(p.cost_price) ? fmt(p.cost_price) : "—"}</td>
+        ${prodCostCell(p)}
         <td><label class="switch"><input type="checkbox" data-f="is_active" ${p.is_active ? "checked" : ""} data-o="${p.is_active ? 1 : 0}"><span></span></label></td>
         <td><button class="btn sm ghost" data-edit="${p.product_id}" title="تعديل كل بيانات الصنف">✎ تعديل</button></td></tr>`;
       for (const s of catalog.sizes.filter(s => s.product_id === p.product_id))
         h += `<tr class="size" data-s="${p.product_id}" data-n="${esc(s.size_name)}"><td>↳ ${esc(s.size_name)}</td><td class="hm"></td>
-          <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(s.price)}" data-o="${Number(s.price)}"></td><td class="hm"></td><td></td><td></td></tr>`;
+          <td><input class="price" data-f="price" type="number" step="0.5" min="0" value="${Number(s.price)}" data-o="${Number(s.price)}"></td><td class="hm">${(() => { const a = costApex(p.name_ar + " - " + s.size_name) || costApex(s.size_name + " " + p.name_ar); return a ? `<span class="csrc a" title="${esc(a.src)}">Apex ${fmt(a.cost)}</span>` : ""; })()}</td><td></td><td></td></tr>`;
     }
   }
   $("tblProducts").innerHTML = h + "</table>";
@@ -2956,6 +2988,13 @@ function renderProducts() {
   $("tblProducts").querySelectorAll("tr.pgrp").forEach(tr => tr.onclick = () => { const id = Number(tr.dataset.g); pCollapsed.has(id) ? pCollapsed.delete(id) : pCollapsed.add(id); renderProducts(); });
   $("tblProducts").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => productEditor(Number(b.dataset.edit)));
   countChanges();
+}
+// خلية التكلفة: تظهر التكلفة الفعلية (اليدوية إن وُجدت وإلا من Apex) وتقبل التعديل — امسح الرقم للرجوع لتكلفة Apex
+function prodCostCell(p) {
+  const man = n2(p.cost_price), ax = costApex(p.name_ar), eff = man > 0 ? man : ax ? ax.cost : 0, v = eff ? String(+eff.toFixed(2)) : "";
+  const tip = man > 0 ? `تكلفة يدوية${ax ? ` • Apex: ${fmt(ax.cost)} (${ax.src})` : ""} — امسح الرقم واحفظ للرجوع لتكلفة Apex` : ax ? `من ${ax.src} — اكتب رقماً واحفظ لتثبيت تكلفة يدوية` : "لا توجد تكلفة في Apex — اكتب التكلفة يدوياً";
+  const lab = man > 0 ? `<div class="csrc m">✎ يدوي${ax ? ` • Apex ${fmt(ax.cost)}` : ""}</div>` : ax ? `<div class="csrc a">Apex${ax.lines ? " • مكونات" : ""}</div>` : costDB ? '<div class="csrc">—</div>' : "";
+  return `<td class="hm" title="${esc(tip)}"><input class="price" data-f="cost_price" type="number" step="0.01" min="0" value="${v}" data-o="${v}" placeholder="—">${lab}</td>`;
 }
 function catOrderDlg() {
   if (!catalog) return;
@@ -3055,7 +3094,7 @@ $("pSave").onclick = async () => {
     tr.querySelectorAll("input").forEach(i => {
       if (valOf(i) === String(i.dataset.o)) return;
       any = true;
-      payload[i.dataset.f] = i.dataset.f === "price" ? Number(i.value) : i.dataset.f === "is_active" ? i.checked : i.value.trim();
+      payload[i.dataset.f] = i.dataset.f === "price" || i.dataset.f === "cost_price" ? Number(i.value || 0) : i.dataset.f === "is_active" ? i.checked : i.value.trim();
     });
     if (any) cmds.push({ kind: "product.update", payload });
   });
@@ -3065,7 +3104,11 @@ $("pSave").onclick = async () => {
   });
   if (!cmds.length) { toast("لا توجد تغييرات"); return; }
   if (cmds.some(c => c.payload.price !== undefined && (isNaN(c.payload.price) || c.payload.price < 0))) { toast("⚠ يوجد سعر غير صحيح"); return; }
-  if (await send(cmds)) $("tblProducts").querySelectorAll("input.changed").forEach(i => { i.dataset.o = valOf(i); i.classList.remove("changed"); countChanges(); });
+  if (cmds.some(c => c.payload.cost_price !== undefined && (isNaN(c.payload.cost_price) || c.payload.cost_price < 0))) { toast("⚠ يوجد تكلفة غير صحيحة"); return; }
+  if (await send(cmds)) {
+    cmds.forEach(c => { const p = c.kind === "product.update" && catalog.prods.find(x => x.product_id === c.payload.product_id); if (p && c.payload.cost_price !== undefined) p.cost_price = c.payload.cost_price; });
+    $("tblProducts").querySelectorAll("input.changed").forEach(i => { i.dataset.o = valOf(i); i.classList.remove("changed"); countChanges(); });
+  }
 };
 $("pBulk").onclick = () => {
   if (!catalog) return;
@@ -6444,6 +6487,7 @@ function ttRender() {
 }
 
 // تجميع الأصناف: دمج التسويات + القسم (لكل من الشاشة والتصدير)
+const isNoteItem = i => (!i.cat || /^(بدون مجموعة|غير مصنف|بدون قسم)$/.test(String(i.cat).trim())) && Math.abs(n2(i.pos) + n2(i.apex) + n2(i.v)) < 0.005;
 function itemsGrouped(list, merge, val, keyOf) {
   const M = {};
   list.forEach(i => { const nm = merge ? mergeName(i.name) : i.name, k = ttKey(nm), x = M[k] || (M[k] = Object.assign({ name: nm, cat: "", n: 0 }, keyOf())); x.n++;
@@ -6454,7 +6498,7 @@ function itemsGrouped(list, merge, val, keyOf) {
 }
 function ttItemsData() {
   const L = ttLast, q = ttKey($("ttItemQ").value);
-  const src = L.items.filter(i => !q || ttKey(i.name).includes(q) || ttKey(i.cat).includes(q));
+  const src = L.items.filter(i => !isNoteItem(i) && (!q || ttKey(i.name).includes(q) || ttKey(i.cat).includes(q)));
   return itemsGrouped(src, $("ttMerge").checked, i => i.pos + i.apex, () => ({ pos: 0, apex: 0, pq: 0, aq: 0 }));
 }
 function ttRenderItems() {
@@ -7479,14 +7523,18 @@ function costRecipe(code, size, depth = 0) {
   return { cost: lines.reduce((a, x) => a + x.cost, 0), lines };
 }
 // تكلفة الوحدة المباعة بالاسم كما يظهر في المبيعات (مثل «بلطي - مقلي» أو «وجبة بلطي»)
-function costOf(name) {
+function costManual(name) {
+  if (!catalog) return null;
+  const k = ttKey(name), p = catalog.prods.find(x => ttKey(x.name_ar) === k) || catalog.prods.find(x => ttKey(mergeName(x.name_ar)) === ttKey(mergeName(name)));
+  return p && n2(p.cost_price) > 0 ? { cost: n2(p.cost_price), src: "تكلفة يدوية" } : null;
+}
+function costOf(name) { return costManual(name) || costApex(name); }
+function costApex(name) {
   if (!costDB) return null;
   const k = ttKey(name), r = costDB.byName[k] || costDB.byName[ttKey(mergeName(name))];
   if (r) { const rc = costRecipe(r.item_code, r.size_id);
     if (rc && rc.cost > 0) return { cost: rc.cost, src: "مكونات Apex", lines: rc.lines, code: r.item_code };
     if (n2(r.pur_price) > 0) return { cost: n2(r.pur_price), src: "سعر الشراء في Apex", code: r.item_code }; }
-  if (catalog) { const p = catalog.prods.find(x => ttKey(x.name_ar) === k) || catalog.prods.find(x => ttKey(mergeName(x.name_ar)) === ttKey(mergeName(name)));
-    if (p && n2(p.cost_price) > 0) return { cost: n2(p.cost_price), src: "تكلفة غاوي سمك" }; }
   return null;
 }
 async function lrItems(f, t) {
@@ -7497,6 +7545,7 @@ async function lrItems(f, t) {
   const m = {};
   pos.forEach(r => { const k = ttKey(r.product_name), x = m[k] || (m[k] = { name: r.product_name, cat: r.category || "", q: 0, v: 0 }); x.q += lrNum(r.quantity); x.v += lrNum(r.total); });
   apex.forEach(r => (apFix(r.summary || {}).items || []).forEach(([n, u, q, v, c]) => { const k = ttKey(n), x = m[k] || (m[k] = { name: n, cat: c || "", q: 0, v: 0 }); x.q += lrNum(q); x.v += lrNum(v); }));
+  Object.keys(m).forEach(k => { if (isNoteItem(m[k])) delete m[k]; });
   return m;
 }
 const lrPrev = (f, t) => { const a = new Date(f + "T12:00"), b = new Date(t + "T12:00"), n = Math.round((b - a) / 864e5) + 1; const pb = new Date(a); pb.setDate(pb.getDate() - 1); const pa = new Date(pb); pa.setDate(pa.getDate() - n + 1); return [iso(pa), iso(pb)]; };

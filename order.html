@@ -152,7 +152,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const money = v => Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 3 });
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
-const CART_KEY = "ol-cart", ORDER_KEY = "ol-order", INFO_KEY = "ol-info", MODE_KEY = "ol-mode";
+const CART_KEY = "ol-cart", ORDER_KEY = "ol-order", INFO_KEY = "ol-info", MODE_KEY = "ol-mode", REG_KEY = "ol-reg";
+const HIDE_COOK = ["طاجن", "تسوية صينية"]; // لا تظهر للعميل — تبقى «تسوية صينية بطاطس»
 const TZ = "Asia/Riyadh", RIYADH_OFFSET = 3 * 3600000;
 let menu = null, cfg = null, cart = store.get(CART_KEY) || [], cat = 0, pollTimer = null, skew = 0;
 let mode = store.get(MODE_KEY) || "", later = false;
@@ -472,7 +473,8 @@ function openCart() {
       if (!sch && !openNow()) { toast("المطعم مغلق الآن — اختر موعداً"); return; }
       if (!f.pay) { toast("اختر طريقة الدفع"); return; }
       if (f.pay === "transfer" && cfg.receiptReq && !f.receipt) { toast("أرفق صورة التحويل"); return; }
-      store.set(INFO_KEY, { name: f.name.trim(), phone, address: f.address.trim(), loc: f.loc, pay: f.pay });
+      store.set(INFO_KEY, Object.assign(store.get(INFO_KEY) || {}, { name: f.name.trim(), phone, address: f.address.trim(), loc: f.loc, pay: f.pay }));
+      store.set(REG_KEY, phone); rpc("web_customer_login", { p_phone: phone, p_name: f.name.trim(), p_email: (store.get(INFO_KEY) || {}).email || "", p_src: "order" }).catch(() => {});
       btn.disabled = true; btn.firstElementChild.textContent = "جاري الإرسال…";
       try {
         let receipt = "";
@@ -566,7 +568,31 @@ function paintOpenLine() {
   $("openLine").innerHTML = cfg.paused ? `🔴 ${esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً")}`
     : openNow() ? `🟢 مفتوح الآن${nc ? " حتى " + whenLabel(nc) : ""}` : `🔴 مغلق الآن${nc ? " • نفتح " + whenLabel(nc) : ""}${canSchedule() ? " • الطلب المسبق متاح" : ""}`;
 }
-function start2() { if (!mode || !store.get(MODE_KEY)) chooseMode(); else { later = !openNow(); showMenu(); } }
+function start2() { if (!regOk()) { regForm(start2); return; } if (!mode || !store.get(MODE_KEY)) chooseMode(); else { later = !openNow(); showMenu(); } }
+// ===== تسجيل العميل: رقم الجوال + الاسم (+ الإيميل اختياري) قبل الطلب — يحفظ بياناته لدى المطعم =====
+const normPhone = v => { let d = String(v || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d]/g, ""); if (d.startsWith("966")) d = "0" + d.slice(3); if (/^5\d{8}$/.test(d)) d = "0" + d; return d; };
+const regOk = () => { const i = store.get(INFO_KEY) || {}; return !!i.phone && store.get(REG_KEY) === i.phone; };
+function regForm(then) {
+  const u = store.get(INFO_KEY) || {};
+  state(`<div class="ic">👋</div><h2>أهلاً بك</h2><p class="muted">سجّل برقم جوالك لنتواصل معك بخصوص طلبك، وتُحفظ بياناتك لطلباتك القادمة</p>
+    <div style="text-align:start;display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <label class="lbl">رقم الجوال *</label><input class="inp" id="rPh" inputmode="tel" dir="ltr" maxlength="16" placeholder="05xxxxxxxx" autocomplete="tel" value="${esc(u.phone || "")}">
+      <label class="lbl">الاسم *</label><input class="inp" id="rNm" maxlength="60" autocomplete="name" value="${esc(u.name || "")}">
+      <label class="lbl">البريد الإلكتروني <span class="muted">(اختياري)</span></label><input class="inp" id="rEm" type="email" dir="ltr" maxlength="120" autocomplete="email" value="${esc(u.email || "")}">
+      <p class="muted" style="font-size:.8rem;margin:4px 0 0">بتسجيلك توافق على استخدام بياناتك للتواصل بخصوص طلباتك وعروض المطعم فقط.</p></div>
+    <button class="btn navy" id="rOk">✔ متابعة للمنيو</button>`);
+  $("rOk").onclick = async () => {
+    const phone = normPhone($("rPh").value), name = $("rNm").value.trim(), email = $("rEm").value.trim();
+    if (!/^05\d{8}$/.test(phone)) { toast("اكتب رقم جوال صحيح يبدأ بـ 05"); $("rPh").focus(); return; }
+    if (name.length < 2) { toast("اكتب اسمك"); $("rNm").focus(); return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("البريد الإلكتروني غير صحيح"); $("rEm").focus(); return; }
+    $("rOk").disabled = true; $("rOk").textContent = "…";
+    const src = new URLSearchParams(location.search).get("src") === "landing" ? "landing" : "order";
+    try { await rpc("web_customer_login", { p_phone: phone, p_name: name, p_email: email, p_src: src }); } catch (e) { /* يُسجل مع الطلب */ }
+    store.set(INFO_KEY, Object.assign(u, { phone, name, email })); store.set(REG_KEY, phone);
+    then();
+  };
+}
 
 async function start() {
   let d;
@@ -577,6 +603,7 @@ async function start() {
   if (d.now) skew = Date.parse(d.now) - Date.now();
   if (!d.menu) { state(`<div class="ic">⏳</div><h2>المنيو قيد التحديث</h2><p class="muted">حاول بعد دقيقة</p>`); return; }
   menu = d.menu;
+  menu.cooking = (menu.cooking || []).filter(c => !HIDE_COOK.includes(String(c.name || "").trim()));
   $("store").textContent = cfg.store || menu.store || "غاوي سمك";
   if (cfg.welcome) $("welcome").textContent = cfg.welcome;
   document.title = `اطلب أونلاين — ${cfg.store || menu.store || "غاوي سمك"}`;
