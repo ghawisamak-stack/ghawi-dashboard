@@ -2613,7 +2613,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.8";
+const LATEST_POS = "6.9";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -6828,12 +6828,12 @@ function brRunning(rows, start) {
   return { days, end: bal, start };
 }
 function brTotals(rows) {
-  const T = { net: 0, exp: 0, inc: 0, dep: 0, adj: 0, n: 0, pending: 0, bal: null, balDate: "" };
+  const T = { net: 0, exp: 0, inc: 0, dep: 0, adj: 0, short: 0, over: 0, n: 0, pending: 0, bal: null, balDate: "" };
   rows.forEach(r => {
     if (r.status === "pending") T.pending++;
     if (r.status === "rejected") return;
     T.n++; const a = Number(r.amount || 0);
-    if (r.kind === "expense") T.exp += a; else if (r.kind === "income") T.inc += a; else if (r.kind === "deposit") T.dep += a; else if (r.kind === "adjust") T.adj += brDir(r) * a;
+    if (r.kind === "expense") T.exp += a; else if (r.kind === "income") T.inc += a; else if (r.kind === "deposit") T.dep += a; else if (r.kind === "adjust") { T.adj += brDir(r) * a; if (brDir(r) < 0) T.short += a; else T.over += a; }
     T.net += brMove(r);
     if (r.sheet_balance != null) { T.bal = Number(r.sheet_balance); T.balDate = r.entry_date; }
   });
@@ -6847,7 +6847,8 @@ function brKpiHtml(rows, run, endDate) {
   k.push(K(bank ? "➕ الوارد (إيداعات وتحويلات)" : "💵 المبيعات النقدية", fmt(T.inc), "up"));
   k.push(K(bank ? "🏪 إيداعات نقدية من الخزنة" : "🏦 الإيداعات البنكية", fmt(T.dep)));
   k.push(K(bank ? "➖ المنصرف (صادر / سحب)" : "💸 المصروفات", fmt(T.exp), "down"));
-  k.push(K(bank ? "⚖ تسويات (±)" : "⚖ فرق الخزينة (±)", fmt(T.adj)));
+  if (bank) k.push(K("⚖ تسويات (±)", fmt(T.adj)));
+  else { k.push(K("🔻 عجز الخزينة", fmt(T.short), T.short > 0.005 ? "down" : "")); if (T.over > 0.005) k.push(K("🔺 زيادة الخزينة", fmt(T.over), "up")); }
   k.push(K("📊 صافي الحركة", fmt(T.net), T.net < 0 ? "down" : "up"));
   k.push(K("📝 عدد الحركات", T.n));
   if (run) k.push(K(`🧮 ${bank ? "رصيد البنك" : "رصيد الخزنة"} (نهاية ${endDate.slice(5)})`, fmt(run.end), "main"));
@@ -6888,7 +6889,7 @@ function brRenderList() {
         <td><span class="tag ${kc}">${kt}</span></td><td class="n" style="font-weight:700;color:${r.kind === "opening" ? "inherit" : brDir(r) > 0 ? "var(--green)" : "var(--red)"}">${r.kind === "opening" ? "" : brDir(r) > 0 ? "+" : "−"}${fmt(r.amount)}</td>
         <td><span class="tag ${stc}" title="${esc((r.created_name || r.created_by || "") + (r.reviewed_by ? " • راجعها " + r.reviewed_by : ""))}">${stt}</span></td>
         <td style="white-space:nowrap">${canEd ? `<button class="btn sm ghost br-edit" data-be="${r.id}" title="تعديل الحركة">✎ تعديل</button>` : ""}${brBoss() && r.status === "pending" ? ` <button class="btn sm green" data-bok="${r.id}" title="اعتماد">✔</button>` : ""}</td></tr>`;
-    }).join("") + "</table>" + (rows.length > shown.length ? `<p class="note">يُعرض أحدث ${shown.length} حركة — ضيّق الفترة أو استخدم البحث لرؤية الباقي.</p>` : "");
+    }).join("") + brTotRows(rows).map(([l, v], i, a) => `<tr style="background:${i === a.length - 1 ? "var(--navy,#1c5596);color:#fff" : "var(--soft,#eef5fb)"};font-weight:700">${sel ? "<td></td>" : ""}<td colspan="5">${l}</td><td class="n" style="color:${i === a.length - 1 ? "#fff" : v < 0 ? "var(--red)" : "var(--green)"}">${v < 0 ? "−" : ""}${fmt(Math.abs(v))}</td><td colspan="2"></td></tr>`).join("") + "</table>" + (rows.length > shown.length ? `<p class="note">يُعرض أحدث ${shown.length} حركة — ضيّق الفترة أو استخدم البحث لرؤية الباقي.</p>` : "");
   const upd = () => { $("brBulk").classList.toggle("hidden", !brSel.size); $("brSelCount").textContent = brSel.size + " محدد";
     $("brBulkOk").classList.toggle("hidden", !brBoss()); $("brBulkNo").classList.toggle("hidden", !brBoss()); };
   $("brList").querySelectorAll("[data-bs]").forEach(c => c.onchange = () => { c.checked ? brSel.add(Number(c.dataset.bs)) : brSel.delete(Number(c.dataset.bs)); upd(); });
@@ -7093,12 +7094,20 @@ function brMatch(r, q) {
 const brR2 = v => +Number(v || 0).toFixed(2);
 const brMovesTable = (rows, title) => ({ title, cols: ["التاريخ", "النوع", "البيان", "الصنف", "القسم", "رقم الفاتورة", "التأثير", "المبلغ", "رصيد الشيت", "الحالة", "ملاحظات"],
   num: [false, false, false, false, false, false, false, true, true, false, false],
-  rows: rows.map(r => [r.entry_date, (BR_KIND[r.kind] || [r.kind])[0], r.description, r.item, r.category, r.invoice_no || r.ref_no || "", brDir(r) > 0 ? "زيادة" : "نقص", brR2(brMove(r)), r.sheet_balance == null ? "" : brR2(r.sheet_balance), (BR_ST[r.status] || [r.status])[0], r.note || ""]),
-  styles: rows.map(() => "") });
+  rows: rows.map(r => [r.entry_date, (BR_KIND[r.kind] || [r.kind])[0], r.description, r.item, r.category, r.invoice_no || r.ref_no || "", brDir(r) > 0 ? "زيادة" : "نقص", brR2(brMove(r)), r.sheet_balance == null ? "" : brR2(r.sheet_balance), (BR_ST[r.status] || [r.status])[0], r.note || ""]).concat(brTotRows(rows).map(([l, v]) => [l, "", "", "", "", "", "", v, "", "", ""])),
+  styles: rows.map(() => "").concat(brTotRows(rows).map((x, i, a) => i === a.length - 1 ? "G" : "T")) });
+// إجماليات الفترة (المعتمد وبانتظار المراجعة — بدون المرفوض)
+function brTotRows(rows) {
+  if (!rows.length) return [];
+  const T = brTotals(rows), bank = brIsBank();
+  return [[bank ? "إجمالي الوارد" : "إجمالي المبيعات النقدية", brR2(T.inc)], [bank ? "إجمالي الإيداعات النقدية" : "إجمالي الإيداعات البنكية (خرجت من الخزنة)", brR2(bank ? T.dep : -T.dep)], [bank ? "إجمالي المنصرف" : "إجمالي المصروفات", brR2(-T.exp)],
+    ...(bank ? [["التسويات (±)", brR2(T.adj)]] : [["عجز الخزينة", brR2(-T.short)], ...(T.over > 0.005 ? [["زيادة الخزينة", brR2(T.over)]] : [])]), ["صافي حركة الفترة", brR2(T.net)]];
+}
 function brSumRows(rows) {
   const T = brTotals(rows), bank = brIsBank();
   return [[bank ? "الوارد" : "المبيعات النقدية", brR2(T.inc)], [bank ? "إيداعات نقدية" : "الإيداعات البنكية", brR2(T.dep)], [bank ? "المنصرف" : "المصروفات", brR2(T.exp)],
-    [bank ? "تسويات" : "فرق الخزينة", brR2(T.adj)], ["صافي الحركة", brR2(T.net)], ["عدد الحركات", T.n]];
+    ...(bank ? [["تسويات", brR2(T.adj)]] : [["عجز الخزينة", brR2(T.short)], ["زيادة الخزينة", brR2(T.over)], ["صافي فرق الخزينة (±)", brR2(T.adj)]]),
+    ["صافي الحركة", brR2(T.net)], ["عدد الحركات", T.n]];
 }
 function brBookName() { return brIsBank() ? "دفتر البنك (الإنماء)" : "دفتر المطعم"; }
 // تقرير صفحة «الحركات والتسجيل» بالفلاتر الحالية
@@ -8636,7 +8645,7 @@ if ($("fxBtn")) $("fxBtn").onclick = () => { const off = document.body.classList
 //  الطلبات في جدول qr_orders برقم طاولة 0 • الاعتماد يُنفذ في برنامج الكاشير (يطبع للمطبخ)
 // =====================================================================
 const OL_ST = { new: ["📨 وصل الآن", "amber"], waiting: ["⏳ بانتظار الاعتماد", "amber"], scheduled: ["📅 مسبق مؤكد", "green"], accepted: ["✅ معتمد", "green"], rejected: ["✖ مرفوض", "red"] };
-const OL_PAY = { cash: "💵 كاش", card: "💳 شبكة", transfer: "🏦 تحويل" };
+const OL_PAY = { cash: "💵 كاش", card: "💳 شبكة", transfer: "🏦 تحويل", tap: "💳 إلكتروني (Tap)" };
 let olRows = [], olFilter = "all", olTimer = null, olBadgeTimer = null;
 const olDay = d => new Date(Date.parse(d)).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
 const olTime = d => new Date(Date.parse(d)).toLocaleTimeString("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit" });
