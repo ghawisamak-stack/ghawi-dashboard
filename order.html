@@ -122,6 +122,11 @@
   @media print { header, .btn, .cartbar, .ic, .spin { display: none !important; } body { background: #fff; padding: 0; } .card { box-shadow: none; padding: 0; } .card > h2, .card > p { display: none; } .rcpt { border: 0; } }
 .del{border:0;background:#FDECEC;color:#C0392B;width:38px;height:38px;border-radius:10px;font-size:17px;cursor:pointer;flex:none;margin-inline-start:6px}.del:hover{background:#F9D6D6}
 .terms-note{font-size:.78rem;color:#6B7C93;text-align:center;margin:8px 0 0}.terms-note a{color:inherit}
+.acct-btn{margin-inline-start:auto;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ord-card{border:1px solid #E1EAF3;border-radius:16px;padding:14px;margin:10px 0;text-align:start;background:#fff}.ord-card .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ord-card .it{color:#4B6584;font-size:.92rem;margin:6px 0}.ord-card .st{font-size:.82rem;border-radius:999px;padding:2px 10px;background:#EEF4FA;color:#1A4C9C;white-space:nowrap}
+.cpn{display:flex;gap:8px}.cpn input{flex:1;text-transform:uppercase;letter-spacing:1px}.cpn-ok{display:flex;justify-content:space-between;align-items:center;background:#E9F7EF;color:#1E7E4A;border-radius:12px;padding:10px 12px;font-weight:700}
+.locdiff{background:#FFF4E5;border:1px solid #F5C77E;border-radius:14px;padding:10px 12px;margin-top:8px;font-size:.92rem}.locdiff .b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -129,6 +134,7 @@
   <div class="top">
     <img src="icon.png" alt="" onerror="this.style.display='none'">
     <div><h1 id="store">غاوي سمك</h1><p id="welcome">اطلب أونلاين — توصيل أو استلام</p></div>
+    <button class="acct-btn" id="acctBtn" hidden>👤</button>
   </div>
   <div class="openline" id="openLine"></div>
 </header>
@@ -283,7 +289,7 @@ function openProduct(id) {
         <div class="muted">${kg() ? "السعر للكيلو: " + money(p.price) + " ر.س" : ""}</div>
         ${p.sizes && p.sizes.length ? `<div class="lbl">الحجم</div><div class="opts">${p.sizes.map(s => `<button class="opt ${sel.size === s.name ? "on" : ""}" data-s="${esc(s.name)}">${esc(s.name)} <small>${money(s.price)}</small></button>`).join("")}</div>` : ""}
         ${kg() && menu.cooking.length ? `<div class="lbl">طريقة الطهي</div><div class="opts">${menu.cooking.map(c => `<button class="opt ${sel.cooking === c.name ? "on" : ""}" data-k="${esc(c.name)}">${esc(c.name)}${c.extra ? ` <small>+${money(c.extra)}/كيلو</small>` : ""}</button>`).join("")}</div>` : ""}
-        <div class="lbl">${kg() ? "الوزن (كيلو)" : "الكمية"}</div>
+        <div class="lbl">${kg() ? `الوزن (كيلو) <span class="muted">— أقل كمية ${minKg(p.name) === 1 ? "1 كيلو" : "نصف كيلو"}</span>` : "الكمية"}</div>
         <div class="step"><button data-d="1">+</button><b>${kg() ? qfmt(sel.qty) + " كجم" : sel.qty}</b><button data-d="-1">−</button></div>
         <div class="lbl">ملاحظة <span class="muted">(اختياري)</span></div>
         <textarea data-n placeholder="مثال: بدون بصل، حار…">${esc(sel.note)}</textarea>
@@ -293,8 +299,10 @@ function openProduct(id) {
     bg.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { sel.size = b.dataset.s; sel.qty = 1; paint(); });
     bg.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { sel.cooking = sel.cooking === b.dataset.k ? "" : b.dataset.k; paint(); });
     bg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
-      const step = kg() ? 0.25 : 1;
-      sel.qty = Math.max(step, Math.min(kg() ? 20 : 50, Math.round((sel.qty + step * Number(b.dataset.d)) * 100) / 100));
+      const step = kg() ? 0.25 : 1, lo = kg() ? minKg(p.name) : 1;
+      const nq = Math.round((sel.qty + step * Number(b.dataset.d)) * 100) / 100;
+      if (nq < lo) toast(`أقل كمية ${lo === 1 ? "1 كيلو" : "نصف كيلو"}`);
+      sel.qty = Math.max(lo, Math.min(kg() ? 20 : 50, nq));
       sel.note = bg.querySelector("[data-n]").value; paint();
     });
     bg.querySelector("[data-n]").oninput = e => sel.note = e.target.value;
@@ -328,7 +336,15 @@ const zoneOf = km => { const e = (Z() && Z().edges) || [5, 10, 15, 20]; let i = 
 const outOfRange = km => { const z = Z(); return !!z && Number(z.maxKm) > 0 && km > Number(z.maxKm); };
 const baseFee = () => { const z = Z(), km = kmOf(LOC); if (z && km >= 0 && Array.isArray(z.fees)) return Number(z.fees[zoneOf(km)]) || 0; return Number(cfg.fee) || 0; };
 const feeOf = () => mode !== "delivery" ? 0 : (Number(cfg.freeOver) > 0 && subTotal() >= Number(cfg.freeOver) ? 0 : baseFee());
-const grand = () => subTotal() + feeOf();
+let COUP = null; // { code, amount, desc, gross }
+const gross = () => Math.round((subTotal() + feeOf()) * 100) / 100;
+const discOf = () => COUP && Math.abs(COUP.gross - gross()) < 0.005 ? COUP.amount : 0;
+const grand = () => Math.max(0, Math.round((gross() - discOf()) * 100) / 100);
+async function couponApply(code, phone) {
+  const r = await rpc("online_coupon_check", { p_code: code, p_phone: phone, p_gross: gross() });
+  if (!r || !r.ok) { COUP = null; return (r && r.error) || "الكود غير صالح"; }
+  COUP = { code: r.code, amount: Number(r.amount) || 0, desc: r.desc || "", gross: gross() }; return null;
+}
 function paintCartBar() {
   $("cartbar").classList.toggle("hidden", !cart.length);
   $("cartCount").textContent = `🧺 ${cart.length} ${cart.length === 1 ? "صنف" : "أصناف"} • إتمام الطلب`;
@@ -337,6 +353,9 @@ function paintCartBar() {
 $("cartBtn").onclick = openCart;
 
 const PAYS = { tap: "💳 ادفع الآن إلكترونياً (مدى • Apple Pay • بطاقة)", cash: "💵 كاش عند الاستلام", card: "💳 شبكة عند الاستلام", transfer: "🏦 تحويل بنكي مسبق" };
+// الحد الأدنى لوزن الأسماك بالكيلو: 1 كجم، ونصف كيلو لهذه الأصناف
+const HALF_KG = /استا?كوزا|لوبستر|بلح\s*البحر|جمبري|روبيان|سبيط|حبار|سا?لمون|كنعد/;
+const minKg = name => HALF_KG.test(String(name || "")) ? 0.5 : 1;
 const TAP_KEY = "ol-tap", tapUrl = () => String((cfg && cfg.tapUrl) || "").replace(/\/+$/, "");
 async function shrink(file) {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
@@ -354,8 +373,39 @@ async function uploadReceipt(blob) {
   return name;
 }
 
+// ===== الموقع =====
+const llOfLoc = s => { const m = String(s || "").match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? [Number(m[1]), Number(m[2])] : null; };
+const kmBetween = (a, b) => { const r = Math.PI / 180, dA = (b[0] - a[0]) * r, dO = (b[1] - a[1]) * r, x = Math.sin(dA / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dO / 2) ** 2; return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); };
+const sameLoc = (a, b) => { const p = llOfLoc(a), q = llOfLoc(b); return !!(p && q && kmBetween(p, q) < 0.15); };
+const defLoc = () => (GA.me() || {}).loc || (store.get(INFO_KEY) || {}).defLoc || "";
+function setDefLoc(loc, address) {
+  store.set(INFO_KEY, Object.assign(store.get(INFO_KEY) || {}, { defLoc: loc, defAddress: address || "" }));
+  if (GA.me()) GA.saveDefaults({ p_loc: loc, p_address: address || "" });
+}
+// العنوان من الإحداثيات (OpenStreetMap) — الحي والشارع
+async function addrOf(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ar&lat=${lat}&lon=${lng}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) return "";
+    const a = (await r.json()).address || {};
+    const parts = [a.suburb || a.neighbourhood || a.quarter || a.city_district || "", a.road || a.pedestrian || "", a.house_number ? "مبنى " + a.house_number : "", a.city || a.town || ""].filter(Boolean);
+    return [...new Set(parts)].join("، ").slice(0, 240);
+  } catch (e) { return ""; }
+}
+// العميل في مكان آخر غير عنوانه المحفوظ؟ (فقط إذا سبق وسمح بالموقع — بدون أي سؤال)
+async function locDiff(saved) {
+  try {
+    const p = llOfLoc(saved); if (!p || !navigator.permissions || !navigator.geolocation) return null;
+    const st = await navigator.permissions.query({ name: "geolocation" }); if (st.state !== "granted") return null;
+    const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }));
+    const q = [pos.coords.latitude, pos.coords.longitude], km = kmBetween(p, q);
+    return km > 0.5 ? { km, lat: q[0], lng: q[1], loc: `https://maps.google.com/?q=${q[0].toFixed(6)},${q[1].toFixed(6)}` } : null;
+  } catch (e) { return null; }
+}
+
 function openCart() {
   const info = store.get(INFO_KEY) || {};
+  if (!info.loc && defLoc()) { info.loc = defLoc(); info.address = info.address || info.defAddress || (GA.me() || {}).address || ""; }
   const f = { name: info.name || "", phone: info.phone || "", address: info.address || "", loc: info.loc || "", note: "", pay: info.pay || "", when: "", receipt: null, receiptUrl: "" };
   LOC = f.loc;
   const bg = document.createElement("div");
@@ -366,7 +416,8 @@ function openCart() {
     const v = id => { const e = bg.querySelector("#" + id); return e ? e.value : null; };
     if (v("cName") !== null) f.name = v("cName");
     if (v("cPhone") !== null) f.phone = v("cPhone");
-    if (v("cAddr") !== null) f.address = v("cAddr");
+    if (v("cAddr") !== null) { if (v("cAddr") !== f.address) f.addrAuto = false; f.address = v("cAddr"); }
+    if (v("cCpn") !== null) f.cpn = v("cCpn");
     if (v("cNote") !== null) f.note = v("cNote");
     if (v("cWhen") !== null) f.when = v("cWhen");
   };
@@ -389,6 +440,9 @@ function openCart() {
       ${mode === "delivery" ? `
         <div class="lbl">عنوان التوصيل <span class="req">*</span></div>
         <textarea id="cAddr" maxlength="250" placeholder="الحي، الشارع، رقم المنزل أو وصف قريب">${esc(f.address)}</textarea>
+        ${f.diff ? `<div class="locdiff">📍 يبدو أنك الآن في موقع مختلف عن عنوانك المحفوظ (يبعد ≈ ${f.diff.km.toFixed(1)} كم)
+          <div class="b"><button class="btn navy slim" data-ldnow style="width:auto;margin:0">التوصيل لموقعي الحالي</button><button class="btn light slim" data-ldkeep style="width:auto;margin:0">إبقاء العنوان المحفوظ</button></div></div>` : ""}
+        ${f.loc && defLoc() && sameLoc(f.loc, defLoc()) ? `<div class="muted" style="font-size:.85rem">⭐ عنوانك المحفوظ</div>` : f.loc && defLoc() ? `<button class="btn light slim" data-ldsave>⭐ اجعل هذا عنواني الافتراضي</button>` : ""}
         <button class="btn light slim" data-loc>${f.loc ? "✅ تم تحديد موقعك — إعادة التحديد" : Z() ? "📍 حدد موقعي الحالي (مطلوب لحساب رسوم التوصيل)" : "📍 إرسال موقعي الحالي (يسهّل على المندوب)"}</button>
         ${(() => { if (!Z()) return ""; const km = kmOf(f.loc); if (km < 0) return `<div class="note">📏 رسوم التوصيل حسب المسافة من المطعم — حدّد موقعك لمعرفتها</div>`;
           return outOfRange(km) ? `<div class="note" style="background:#fdecea;color:#b71c1c">⛔ موقعك يبعد ≈ ${km.toFixed(1)} كم — خارج نطاق التوصيل (حتى ${Number(Z().maxKm)} كم). يمكنك اختيار الاستلام من المطعم.</div>`
@@ -424,9 +478,14 @@ function openCart() {
 
       <div class="lbl">ملاحظة للطلب <span class="muted">(اختياري)</span></div><textarea id="cNote" maxlength="200">${esc(f.note)}</textarea>
 
+      ${cfg.coupons ? `<div class="lbl">🎟 كوبون الخصم <span class="muted">(اختياري)</span></div>
+        ${COUP ? `<div class="cpn-ok"><span>✅ ${esc(COUP.code)} — ${esc(COUP.desc)}${discOf() ? ` (−${money(discOf())})` : " (يُعاد حسابه…)"}</span><button class="btn light slim" data-cpx style="width:auto;margin:0">✕</button></div>`
+          : `<div class="cpn"><input id="cCpn" maxlength="30" dir="ltr" placeholder="اكتب الكود" value="${esc(f.cpn || "")}"><button class="btn navy slim" data-cpn style="width:auto;margin:0">تطبيق</button></div>`}` : ""}
+
       <div class="sum">
         <div><span>المجموع</span><span>${money(subTotal())}</span></div>
         ${mode === "delivery" ? `<div><span>رسوم التوصيل</span><span>${fee ? money(fee) : "مجاناً 🎉"}</span></div>` : ""}
+        ${discOf() ? `<div style="color:#1E7E4A"><span>خصم الكوبون ${esc(COUP.code)}</span><span>−${money(discOf())}</span></div>` : ""}
         ${mode === "delivery" && Number(cfg.freeOver) > 0 && fee ? `<div class="muted" style="font-size:.85rem">التوصيل مجاني للطلبات من ${money(cfg.freeOver)} ر.س</div>` : ""}
         <div class="tot"><span>الإجمالي التقريبي</span><span>${money(grand())} ر.س</span></div>
       </div>
@@ -438,9 +497,10 @@ function openCart() {
     bg.querySelector("[data-x]").onclick = () => { keep(); bg.remove(); renderMenu(); };
     bg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
       keep();
-      const l = cart[Number(b.dataset.i)], step = l.unit ? 0.25 : 1;
-      l.qty = Math.round((l.qty + step * Number(b.dataset.d)) * 100) / 100;
-      if (l.qty < step / 2) cart.splice(Number(b.dataset.i), 1);
+      const l = cart[Number(b.dataset.i)], step = l.unit ? 0.25 : 1, lo = l.unit ? minKg((prod(l.productId) || {}).name || l.name) : 1;
+      const nq = Math.round((l.qty + step * Number(b.dataset.d)) * 100) / 100;
+      if (nq < lo - 1e-9) { toast(l.unit ? `أقل كمية ${lo === 1 ? "1 كيلو" : "نصف كيلو"} — للحذف اضغط 🗑` : "للحذف اضغط 🗑"); return; }
+      l.qty = nq;
       store.set(CART_KEY, cart); paint();
     });
     bg.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { keep(); const l = cart[Number(b.dataset.del)]; cart.splice(Number(b.dataset.del), 1); store.set(CART_KEY, cart); if (l) toast("🗑 حُذف " + l.name); paint(); });
@@ -453,9 +513,29 @@ function openCart() {
       keep();
       if (!navigator.geolocation) { toast("المتصفح لا يدعم تحديد الموقع"); return; }
       loc.textContent = "⏳ جاري تحديد موقعك…";
-      navigator.geolocation.getCurrentPosition(p => { f.loc = `https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; LOC = f.loc; paint(); toast("✅ تم تحديد موقعك"); },
+      navigator.geolocation.getCurrentPosition(async p => {
+        f.loc = `https://maps.google.com/?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; LOC = f.loc; f.diff = null;
+        const auto = !f.address.trim() || f.addrAuto;
+        if (auto) { f.address = "📍 جاري كتابة العنوان…"; paint(); const a = await addrOf(p.coords.latitude, p.coords.longitude); f.address = a || "📍 حسب الموقع المحدد على الخريطة"; f.addrAuto = true; }
+        // أول تحديد يُحفظ موقعاً افتراضياً
+        if (!defLoc()) setDefLoc(f.loc, f.address);
+        paint(); toast("✅ تم تحديد موقعك" + (auto ? " وكتابة العنوان — يمكنك تعديله" : ""));
+      },
         () => { toast("لم نتمكن من تحديد موقعك — اكتب العنوان بالتفصيل"); paint(); }, { enableHighAccuracy: true, timeout: 15000 });
     };
+    const ca = bg.querySelector("[data-cpn]"); if (ca) ca.onclick = async () => {
+      keep(); f.cpn = (bg.querySelector("#cCpn").value || "").trim(); if (!f.cpn) { toast("اكتب كود الكوبون"); return; }
+      ca.disabled = true; ca.textContent = "…";
+      try { const e = await couponApply(f.cpn, f.phone); if (e) toast("🎟 " + e); else toast("✅ تم تطبيق الخصم"); } catch (e) { toast("تعذر التحقق من الكوبون"); }
+      paint();
+    };
+    const cx = bg.querySelector("[data-cpx]"); if (cx) cx.onclick = () => { keep(); COUP = null; f.cpn = ""; paint(); };
+    if (COUP && !discOf() && !f.cpnBusy) { f.cpnBusy = true; couponApply(COUP.code, f.phone).then(e => { f.cpnBusy = false; if (e) toast("🎟 الكوبون: " + e); keep(); paint(); }).catch(() => { f.cpnBusy = false; }); }
+    const ln = bg.querySelector("[data-ldnow]"); if (ln) ln.onclick = async () => { keep(); const d = f.diff; f.diff = null; f.loc = d.loc; LOC = f.loc; f.address = "📍 جاري كتابة العنوان…"; paint();
+      f.address = (await addrOf(d.lat, d.lng)) || "📍 حسب الموقع المحدد على الخريطة"; f.addrAuto = true; paint(); };
+    const lk = bg.querySelector("[data-ldkeep]"); if (lk) lk.onclick = () => { keep(); f.diff = null; f.diffDone = true; paint(); };
+    const lsv = bg.querySelector("[data-ldsave]"); if (lsv) lsv.onclick = () => { keep(); setDefLoc(f.loc, f.address); toast("⭐ تم حفظه كعنوانك الافتراضي"); paint(); };
+    if (mode === "delivery" && f.loc && !f.diffDone && !f.diffBusy) { f.diffBusy = true; locDiff(f.loc).then(d => { if (d) { keep(); f.diff = d; paint(); } else f.diffDone = true; }); }
     const cp = bg.querySelector("[data-copy]"); if (cp) cp.onclick = () => { try { navigator.clipboard.writeText(String(cfg.bank || "").replace(/\s/g, "")); toast("📋 تم النسخ"); } catch (e) { toast("انسخ الرقم يدوياً"); } };
     const rec = bg.querySelector("#cRec"); if (rec) rec.onchange = async () => {
       keep();
@@ -469,7 +549,9 @@ function openCart() {
       const phone = f.phone.replace(/[^\d+]/g, "").replace(/^\+?966/, "0");
       if (f.name.trim().length < 2) { toast("اكتب اسمك"); bg.querySelector("#cName").focus(); return; }
       if (!/^05\d{8}$/.test(phone)) { toast("اكتب رقم جوال صحيح يبدأ بـ 05"); bg.querySelector("#cPhone").focus(); return; }
-      if (mode === "delivery" && f.address.trim().length < 4) { toast("اكتب عنوان التوصيل"); bg.querySelector("#cAddr").focus(); return; }
+      if (mode === "delivery" && f.address.trim().length < 4 && f.loc) f.address = "📍 حسب الموقع المحدد على الخريطة";
+      if (mode === "delivery" && f.address.trim().length < 4) { toast("اكتب عنوان التوصيل أو حدد موقعك"); bg.querySelector("#cAddr").focus(); return; }
+      if (COUP) { try { const e = await couponApply(COUP.code, phone); if (e) { toast("🎟 الكوبون: " + e); paint(); return; } } catch (e) {} }
       if (mode === "delivery" && Z()) {
         const km = kmOf(f.loc);
         if (km < 0) { toast("📍 حدد موقعك على الخريطة لحساب رسوم التوصيل"); return; }
@@ -481,6 +563,7 @@ function openCart() {
       if (!f.pay) { toast("اختر طريقة الدفع"); return; }
       if (f.pay === "transfer" && cfg.receiptReq && !f.receipt) { toast("أرفق صورة التحويل"); return; }
       store.set(INFO_KEY, Object.assign(store.get(INFO_KEY) || {}, { name: f.name.trim(), phone, address: f.address.trim(), loc: f.loc, pay: f.pay }));
+      if (mode === "delivery" && f.loc && !defLoc()) setDefLoc(f.loc, f.address.trim());
       store.set(REG_KEY, phone); rpc("web_customer_login", { p_phone: phone, p_name: f.name.trim(), p_email: (store.get(INFO_KEY) || {}).email || "", p_src: "order" }).catch(() => {});
       btn.disabled = true; btn.firstElementChild.textContent = f.pay === "tap" ? "جاري تجهيز الدفع…" : "جاري الإرسال…";
       if (f.pay === "tap") {
@@ -488,7 +571,8 @@ function openCart() {
           const order = { items: cart.map(l => ({ productId: l.productId, name: l.name, size: l.size, qty: l.qty, cooking: l.cooking, note: l.note })),
             customer: f.name.trim(), phone, note: f.note.trim(), mode, address: mode === "delivery" ? f.address.trim() : "", loc: mode === "delivery" ? f.loc : "",
             when: sch ? new Date(Number(f.when)).toISOString() : "", dist_km: mode === "delivery" && kmOf(f.loc) >= 0 ? Math.round(kmOf(f.loc) * 10) / 10 : null,
-            estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "" };
+            estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "",
+            coupon: COUP && discOf() ? COUP.code : "", acct: (GA.me() || {}).acct || "" };
           const r = await fetch(tapUrl() + "/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order }) }).then(x => x.json());
           if (!r.ok || !r.url) { toast(r.error || "تعذر تجهيز الدفع"); btn.disabled = false; btn.firstElementChild.textContent = "إرسال الطلب"; return; }
           store.set(TAP_KEY, { ref: r.ref, at: Date.now(), amount: r.amount, mode, name: f.name.trim(), phone, fee: feeOf(), when: order.when,
@@ -503,7 +587,7 @@ function openCart() {
         const res = await rpc("online_submit", { p_order: {
           items: cart.map(l => ({ productId: l.productId, name: l.name, size: l.size, qty: l.qty, cooking: l.cooking, note: l.note })),
           customer: f.name.trim(), phone, note: f.note.trim(), mode, address: mode === "delivery" ? f.address.trim() : "", loc: mode === "delivery" ? f.loc : "",
-          when: sch ? new Date(Number(f.when)).toISOString() : "", pay: f.pay, receipt, fee: feeOf(), dist_km: mode === "delivery" && kmOf(f.loc) >= 0 ? Math.round(kmOf(f.loc) * 10) / 10 : null, estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "" } });
+          when: sch ? new Date(Number(f.when)).toISOString() : "", pay: f.pay, receipt, fee: feeOf(), coupon: COUP && discOf() ? COUP.code : "", discount: discOf(), acct: (GA.me() || {}).acct || "", dist_km: mode === "delivery" && kmOf(f.loc) >= 0 ? Math.round(kmOf(f.loc) * 10) / 10 : null, estimate: Math.round(grand() * 100) / 100, src: new URLSearchParams(location.search).get("src") || "" } });
         if (!res.ok) { toast(res.error || "تعذر إرسال الطلب"); btn.disabled = false; btn.firstElementChild.textContent = "إرسال الطلب"; return; }
         store.set(ORDER_KEY, { id: res.id, secret: res.secret, at: Date.now(), pay: f.pay, receipt: !!receipt, mode, name: f.name.trim(), phone, fee: feeOf(), estimate: grand(),
           when: sch ? new Date(Number(f.when)).toISOString() : "", items: cart.map(l => ({ n: l.name, q: l.qty, u: l.unit, p: l.price, x: [l.cooking, l.note].filter(Boolean).join(" • ") })) });
@@ -612,7 +696,159 @@ async function tapReturn(ref, tapId, tries) {
   const a = $("tapAgain"); if (a) a.onclick = () => tapReturn(ref, tapId, 0);
   back();
 }
-function start2() { if (!regOk()) { regForm(start2); return; } if (!mode || !store.get(MODE_KEY)) chooseMode(); else { later = !openNow(); showMenu(); } }
+// ===== حساب العميل (مشترك بين صفحة المطعم وصفحة الطلب): دخول برقم الجوال وكلمة المرور، أو حساب جديد =====
+function GSAcct(A) {
+  // A: { get, set, del, rpc, toast, esc, wa }
+  const KEY = "ol-acct", INFO = "ol-info", REG = "ol-reg", GUEST = "ol-guest";
+  const me = () => { const a = A.get(KEY); return a && a.token ? a : null; };
+  const guestOk = () => { const g = A.get(GUEST), i = A.get(INFO) || {}; return !!g && g === i.phone && A.get(REG) === i.phone; };
+  const ok = () => !!me() || guestOk();
+  const normPhone = v => { let d = String(v || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c) + "").replace(/\D/g, ""); if (d.startsWith("966")) d = "0" + d.slice(3); if (/^5\d{8}$/.test(d)) d = "0" + d; return d; };
+  function save(p) {
+    A.set(KEY, { token: p.token, acct: p.acct, phone: p.phone, name: p.name, email: p.email || "", address: p.address || "", loc: p.loc || "" });
+    const i = Object.assign(A.get(INFO) || {}, { phone: p.phone, name: p.name, email: p.email || "" });
+    if (p.loc) { i.loc = p.loc; i.address = p.address || i.address || ""; }
+    A.set(INFO, i); A.set(REG, p.phone); A.del(GUEST);
+  }
+  if (!document.getElementById("gsaCss")) {
+    const st = document.createElement("style"); st.id = "gsaCss";
+    st.textContent = `.gsa{display:flex;flex-direction:column;gap:8px;text-align:start;font-family:inherit}.gsa h3{margin:0 0 2px;font-size:21px}.gsa .mut{color:#5B7290;font-size:13.5px}
+.gsa-tabs{display:flex;gap:6px;background:#EEF4FA;border-radius:14px;padding:4px;margin:6px 0 4px}.gsa-tabs button{flex:1;border:0;background:none;border-radius:11px;padding:10px;font:inherit;font-weight:700;color:#5B7290;cursor:pointer}
+.gsa-tabs button.on{background:#fff;color:#1A4C9C;box-shadow:0 1px 4px rgba(15,45,94,.12)}.gsa label{font-weight:700;font-size:14.5px;margin-top:4px}
+.gsa input{width:100%;box-sizing:border-box;border:1px solid #CFE0EC;border-radius:13px;padding:12px 14px;font:inherit;font-size:16px;color:#0F2D5E;background:#fff}
+.gsa .pw{position:relative}.gsa .pw button{position:absolute;left:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;cursor:pointer}
+.gsa .go{border:0;border-radius:15px;padding:14px;background:#1A4C9C;color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer;margin-top:8px}.gsa .go:disabled{opacity:.6}
+.gsa .lnk{background:none;border:0;color:#1A4C9C;font:inherit;font-size:14px;cursor:pointer;text-decoration:underline;padding:4px}.gsa .err{color:#C0392B;font-size:14px;font-weight:600;min-height:18px}
+.gsa .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}`;
+    document.head.appendChild(st);
+  }
+  // يرسم النموذج داخل box. opt: { tab, then(profile), onClose, closable }
+  function form(box, opt) {
+    opt = opt || {};
+    const i = A.get(INFO) || {};
+    let tab = opt.tab || (A.get(REG) || i.phone ? "login" : "new"), busy = false;
+    const paint = (err) => {
+      box.innerHTML = `<div class="gsa">
+        <div class="row"><h3>${tab === "login" ? "👋 أهلاً بعودتك" : "✨ أنشئ حسابك"}</h3>${opt.closable ? '<button class="lnk" data-gx>إغلاق ✕</button>' : ""}</div>
+        <div class="mut">${tab === "login" ? "ادخل برقم جوالك وكلمة المرور لتظهر طلباتك السابقة وتكررها بضغطة" : "سجّل مرة واحدة: تُحفظ بياناتك وعنوانك، وتقدر تكرر طلباتك السابقة"}</div>
+        <div class="gsa-tabs"><button data-t="login" class="${tab === "login" ? "on" : ""}">🔑 دخول</button><button data-t="new" class="${tab === "new" ? "on" : ""}">✨ حساب جديد</button></div>
+        <label>رقم الجوال</label><input id="gaPh" inputmode="tel" dir="ltr" maxlength="16" placeholder="05xxxxxxxx" autocomplete="tel" value="${A.esc(i.phone || "")}">
+        ${tab === "new" ? `<label>الاسم</label><input id="gaNm" maxlength="60" autocomplete="name" value="${A.esc(i.name || "")}">
+        <label>البريد الإلكتروني <span class="mut">(اختياري)</span></label><input id="gaEm" type="email" dir="ltr" maxlength="120" autocomplete="email" value="${A.esc(i.email || "")}">` : ""}
+        <label>كلمة المرور${tab === "new" ? ' <span class="mut">(6 أحرف أو أرقام على الأقل)</span>' : ""}</label>
+        <div class="pw"><input id="gaPw" type="password" dir="ltr" maxlength="64" autocomplete="${tab === "new" ? "new-password" : "current-password"}"><button type="button" data-eye aria-label="إظهار">👁</button></div>
+        <div class="err" id="gaErr">${A.esc(err || "")}</div>
+        <button class="go" data-go>${tab === "login" ? "دخول" : "✔ إنشاء الحساب والمتابعة"}</button>
+        ${tab === "login" ? `<div class="row"><button class="lnk" data-forgot>نسيت كلمة المرور؟</button><button class="lnk" data-t="new">ليس لديك حساب؟ سجّل الآن</button></div>` : ""}
+        <div class="mut" style="font-size:12px">بتسجيلك توافق على استخدام بياناتك للتواصل بخصوص طلباتك وعروض المطعم فقط — <a href="/privacy.html" target="_blank">سياسة الخصوصية</a>.</div></div>`;
+      const $b = s => box.querySelector(s);
+      box.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { keep(); tab = b.dataset.t; paint(); });
+      const x = $b("[data-gx]"); if (x) x.onclick = () => opt.onClose && opt.onClose();
+      $b("[data-eye]").onclick = () => { const p = $b("#gaPw"); p.type = p.type === "password" ? "text" : "password"; };
+      const fg = $b("[data-forgot]"); if (fg) fg.onclick = () => window.open(`https://wa.me/${A.wa()}?text=${encodeURIComponent("السلام عليكم، نسيت كلمة مرور حسابي في غاوي سمك. رقم جوالي: " + normPhone($b("#gaPh").value))}`, "_blank");
+      box.querySelectorAll("input").forEach(el => el.onkeydown = e => { if (e.key === "Enter") $b("[data-go]").click(); });
+      $b("[data-go]").onclick = submit;
+      setTimeout(() => { const f = $b("#gaPh"); (f.value ? (tab === "new" ? $b("#gaNm") : $b("#gaPw")) : f).focus(); }, 40);
+    };
+    const keep = () => { const v = id => (box.querySelector(id) || {}).value; const ph = v("#gaPh"); if (ph != null) i.phone = ph; if (v("#gaNm") != null) i.name = v("#gaNm"); if (v("#gaEm") != null) i.email = v("#gaEm"); };
+    async function submit() {
+      if (busy) return;
+      keep();
+      const $b = s => box.querySelector(s), phone = normPhone(i.phone), pw = $b("#gaPw").value, err = t => { $b("#gaErr").textContent = t; };
+      if (!/^05\d{8}$/.test(phone)) return err("اكتب رقم جوال صحيح يبدأ بـ 05");
+      if (tab === "new" && String(i.name || "").trim().length < 2) return err("اكتب اسمك");
+      if (tab === "new" && i.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(i.email.trim())) return err("البريد الإلكتروني غير صحيح");
+      if (pw.length < (tab === "new" ? 6 : 1)) return err(tab === "new" ? "كلمة المرور 6 أحرف أو أرقام على الأقل" : "اكتب كلمة المرور");
+      busy = true; const go = $b("[data-go]"); go.disabled = true; go.textContent = "…";
+      let r;
+      try { r = tab === "login" ? await A.rpc("web_account_login", { p_phone: phone, p_pass: pw }) : await A.rpc("web_account_register", { p_phone: phone, p_name: i.name.trim(), p_pass: pw, p_email: (i.email || "").trim() }); }
+      catch (e) {
+        // الحسابات غير مفعلة بعد (ملف SQL 35) ← تسجيل بسيط بدون كلمة مرور حتى لا يتوقف الطلب
+        if (tab === "new") { try { await A.rpc("web_customer_login", { p_phone: phone, p_name: i.name.trim(), p_email: (i.email || "").trim(), p_src: "order" }); } catch (e2) {}
+          A.set(INFO, Object.assign(A.get(INFO) || {}, { phone, name: i.name.trim(), email: (i.email || "").trim() })); A.set(REG, phone); A.set(GUEST, phone); busy = false; opt.then && opt.then(null); return; }
+        busy = false; go.disabled = false; go.textContent = "دخول"; return err("تعذر الاتصال، حاول مرة أخرى");
+      }
+      busy = false;
+      if (!r || !r.ok) { go.disabled = false; go.textContent = tab === "login" ? "دخول" : "✔ إنشاء الحساب والمتابعة"; if (r && r.exists) { tab = "login"; return paint(r.error); } if (r && r.noacct) { tab = "new"; return paint(r.error); } return err((r && r.error) || "حدث خطأ"); }
+      save(r); A.toast("✔ أهلاً " + r.name); opt.then && opt.then(r);
+    }
+    paint();
+  }
+  async function verify() {
+    const a = me(); if (!a) return null;
+    try { const r = await A.rpc("web_account_me", { p_token: a.token }); if (r && r.ok) { save(r); return me(); } if (r && r.ok === false) { A.del(KEY); A.del(REG); return null; } } catch (e) {}
+    return a;
+  }
+  async function logout() { const a = me(); A.del(KEY); A.del(REG); A.del(GUEST); if (a) try { await A.rpc("web_account_logout", { p_token: a.token }); } catch (e) {} }
+  async function saveDefaults(f) { const a = me(); if (!a) return; try { const r = await A.rpc("web_account_save", Object.assign({ p_token: a.token, p_name: null, p_email: null, p_address: null, p_loc: null }, f)); if (r && r.ok) save(r); } catch (e) {} }
+  async function orders() { const a = me(); if (!a) return { ok: false, error: "سجّل دخولك أولاً" }; return A.rpc("web_account_orders", { p_token: a.token }); }
+  return { me, ok, form, verify, logout, saveDefaults, orders, normPhone };
+}
+
+const GA = GSAcct({ get: k => store.get(k), set: (k, v) => store.set(k, v), del: k => store.del(k), rpc, toast, esc,
+  wa: () => "966" + String((cfg && cfg.wa) || "0537433883").replace(/\D/g, "").replace(/^966/, "").replace(/^0/, "") });
+function paintAcct() {
+  const b = $("acctBtn"), a = GA.me(), i = store.get(INFO_KEY) || {};
+  b.hidden = !GA.ok(); b.textContent = "👤 " + ((a && a.name) || i.name || "حسابي").split(" ")[0];
+  b.onclick = acctMenu;
+}
+function accountGate(then) {
+  state(`<div id="gaBox"></div>`);
+  GA.form($("gaBox"), { then: () => { paintAcct(); then(); } });
+}
+function acctMenu() {
+  const a = GA.me(), i = store.get(INFO_KEY) || {};
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet"><div class="in" style="padding-top:22px">
+    <h3>👤 ${esc((a && a.name) || i.name || "")}</h3><div class="muted" dir="ltr" style="text-align:start">${esc((a && a.phone) || i.phone || "")}</div>
+    ${defLoc() ? `<div class="note">⭐ عنوانك المحفوظ: ${esc(i.defAddress || (a && a.address) || "موقع على الخريطة")}</div>` : ""}
+    ${a ? `<button class="btn navy" data-my>📜 طلباتي السابقة</button>` : `<button class="btn navy" data-new>🔐 أنشئ كلمة مرور لحفظ طلباتك</button>`}
+    <button class="btn light" data-out>🚪 تسجيل الخروج</button><button class="btn light" data-x>إغلاق</button></div></div>`;
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  bg.querySelector("[data-x]").onclick = () => bg.remove();
+  const my = bg.querySelector("[data-my]"); if (my) my.onclick = () => { bg.remove(); myOrders(); };
+  const nw = bg.querySelector("[data-new]"); if (nw) nw.onclick = () => { bg.remove(); state(`<div id="gaBox"></div>`); GA.form($("gaBox"), { tab: "new", closable: true, onClose: showMenu, then: () => { paintAcct(); showMenu(); } }); };
+  bg.querySelector("[data-out]").onclick = async () => { bg.remove(); await GA.logout(); paintAcct(); toast("تم تسجيل الخروج"); start2(); };
+  document.body.appendChild(bg);
+}
+const ST_TXT = { new: "⏳ بانتظار التأكيد", scheduled: "📅 مجدول", accepted: "✅ تم القبول", rejected: "❌ مرفوض", done: "✔ مكتمل", cancelled: "↩ ملغي" };
+async function myOrders() {
+  state(`<div class="ic">📜</div><h2>طلباتي السابقة</h2><p class="muted">جاري التحميل…</p>`);
+  let r; try { r = await GA.orders(); } catch (e) { r = { ok: false, error: "تعذر الاتصال" }; }
+  if (!r || !r.ok) { if (r && /الجلسة|سجّل/.test(r.error || "")) { await GA.logout(); paintAcct(); accountGate(myOrders); return; }
+    state(`<div class="ic">📶</div><h2>${esc((r && r.error) || "تعذر التحميل")}</h2><button class="btn light" id="moBack">↩ رجوع للمنيو</button>`); $("moBack").onclick = showMenu; return; }
+  const L = r.orders || [];
+  state(`<h2 style="margin-top:0">📜 طلباتي السابقة</h2>${L.length ? "" : '<p class="muted">لا توجد طلبات بعد — طلباتك القادمة ستظهر هنا</p>'}
+    ${L.map((o, k) => { const p = o.payload || {}, its = p.items || [], tot = Number(o.total) || Number(p.estimate) || 0, d = new Date(o.created_at);
+      return `<div class="ord-card"><div class="h"><span>${d.toLocaleDateString("ar-SA-u-nu-latn", { day: "numeric", month: "short" })} • ${d.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}</span><span class="st">${ST_TXT[o.status] || esc(o.status || "")}</span></div>
+        <div class="it">${its.map(l => esc((l.name || (prod(l.productId) || {}).name || "صنف") + " × " + (Number(l.qty) || 1) + (l.cooking ? " (" + l.cooking + ")" : ""))).join("، ")}</div>
+        <div class="h"><span>${p.mode === "delivery" ? "🛵 توصيل" : "🏃 استلام"}${p.coupon ? " • 🎟 " + esc(p.coupon) : ""}</span><span>${money(tot)} ر.س</span></div>
+        <button class="btn navy slim" data-re="${k}" style="margin-top:10px">🔁 أعد نفس الطلب</button></div>`; }).join("")}
+    <button class="btn light" id="moBack">↩ رجوع للمنيو</button>`);
+  $("moBack").onclick = showMenu;
+  document.querySelectorAll("[data-re]").forEach(b => b.onclick = () => reorder((L[Number(b.dataset.re)].payload || {}).items || []));
+}
+function reorder(items) {
+  let n = 0, miss = [];
+  items.forEach(l => {
+    const p = prod(Number(l.productId)); if (!p) { miss.push(l.name || "صنف"); return; }
+    const size = l.size && (p.sizes || []).find(s => s.name === l.size) ? l.size : "";
+    if (l.size && !size) { miss.push(p.name + " (" + l.size + ")"); return; }
+    const kgL = p.weighted && !size, ck = kgL && l.cooking && menu.cooking.find(c => c.name === l.cooking) ? l.cooking : "";
+    const unit = size ? Number((p.sizes.find(s => s.name === size) || {}).price) : Number(p.price) + (ck ? Number((menu.cooking.find(c => c.name === ck) || {}).extra) || 0 : 0);
+    const qty = kgL ? Math.max(minKg(p.name), Number(l.qty) || 1) : Math.max(1, Math.round(Number(l.qty) || 1));
+    const same = cart.find(x => x.productId === p.id && x.size === size && x.cooking === ck && x.note === (l.note || ""));
+    if (same && !kgL) same.qty += qty; else cart.push({ productId: p.id, name: p.name + (size ? ` (${size})` : ""), size, qty, cooking: ck, note: l.note || "", unit: kgL ? "كجم" : "", price: unit });
+    n++;
+  });
+  store.set(CART_KEY, cart); showMenu();
+  toast(n ? `🔁 أُضيف ${n} صنف للسلة بالأسعار الحالية` + (miss.length ? ` — غير متوفر: ${miss.join("، ")}` : "") : "الأصناف غير متوفرة حالياً");
+  if (n) openCart();
+}
+function start2() {
+  if (!GA.ok()) { accountGate(start2); return; }
+  paintAcct(); if (GA.me() && !start2.v) { start2.v = true; GA.verify().then(a => { paintAcct(); if (!a && !GA.ok()) accountGate(start2); }); }
+  if (new URLSearchParams(location.search).get("my") === "1" && GA.me() && !start2.my) { start2.my = true; myOrders(); return; } if (!mode || !store.get(MODE_KEY)) chooseMode(); else { later = !openNow(); showMenu(); } }
 // ===== تسجيل العميل: رقم الجوال + الاسم (+ الإيميل اختياري) قبل الطلب — يحفظ بياناته لدى المطعم =====
 const normPhone = v => { let d = String(v || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d]/g, ""); if (d.startsWith("966")) d = "0" + d.slice(3); if (/^5\d{8}$/.test(d)) d = "0" + d; return d; };
 const regOk = () => { const i = store.get(INFO_KEY) || {}; return !!i.phone && store.get(REG_KEY) === i.phone; };
@@ -657,6 +893,7 @@ async function start() {
   $("q").oninput = renderMenu;
   const qp = new URLSearchParams(location.search);
   if (qp.get("tap") && tapUrl()) { tapReturn(qp.get("tap"), qp.get("tap_id") || ""); return; }
+  paintAcct();
   if (store.get(ORDER_KEY)) watchOrder();
   else if (!openNow() && !canSchedule()) state(`<div class="ic">🌙</div><h2>${cfg.paused ? esc(cfg.pausedMsg || "استقبال الطلبات متوقف مؤقتاً") : "المطعم مغلق الآن"}</h2><p class="muted">${!cfg.paused && nextChange(nowMs()) ? "نستقبل الطلبات من " + whenLabel(nextChange(nowMs())) : "حاول لاحقاً"}</p>${contactBtn("")}`);
   else start2();

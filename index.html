@@ -1970,7 +1970,9 @@ async function lpLoad() {
 let lpCustRows = [];
 async function lpCustLoad(L) {
   const O = {}; (L || []).forEach(x => { const k = String(x.p.phone || "").replace(/\D/g, "").replace(/^966/, "0"); if (!k) return; const o = O[k] || (O[k] = [0, 0]); if (x.ok) { o[0]++; o[1] += x.amt; } });
-  try { lpCustRows = (await all(() => sb.from("web_customers").select("*").order("last_seen", { ascending: false }))).map(c => Object.assign(c, { o: O[c.phone] || [0, 0] })); }
+  const COLS = "phone,name,email,src,visits,created_at,last_seen";
+  const get = cols => all(() => sb.from("web_customers").select(cols).order("last_seen", { ascending: false }));
+  try { lpCustRows = (await get(COLS + ",acct_at,def_address").catch(() => get(COLS))).map(c => Object.assign(c, { o: O[c.phone] || [0, 0] })); }
   catch (e) { $("lpCust").innerHTML = `<div class="empty">⚠ ${/web_customers|does not exist|schema cache/.test(e.message || "") ? "شغّل ملف SQL رقم 33 في Supabase لتفعيل تسجيل العملاء" : esc(e.message || e)}</div>`; $("lpCustN").textContent = ""; return; }
   $("lpCustQ").oninput = lpCustPaint;
   $("lpCustX").onclick = () => exportCsv({ title: "عملاء صفحة المطعم", sub: new Date().toISOString().slice(0, 10), tables: [{ title: "العملاء", cols: ["الاسم", "الجوال", "الإيميل", "التسجيل من", "تاريخ التسجيل", "آخر دخول", "مرات الدخول", "طلبات الفترة", "قيمة طلبات الفترة"],
@@ -1978,12 +1980,19 @@ async function lpCustLoad(L) {
   lpCustPaint();
 }
 const lpCustF = () => { const q = ttKey($("lpCustQ").value); return lpCustRows.filter(c => !q || ttKey(c.name).includes(q) || String(c.phone).includes(q.replace(/\s/g, "")) || ttKey(c.email).includes(q)); };
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-rpw]"); if (!b) return;
+  if (!confirm("مسح كلمة مرور العميل " + b.dataset.rpw + "؟\nسيُنشئ كلمة مرور جديدة من صفحة الطلب (طلباته السابقة تبقى محفوظة).")) return;
+  const { data, error } = await sb.rpc("web_account_reset", { p_phone: b.dataset.rpw });
+  toast(error || !data || !data.ok ? "⚠ " + ((error && error.message) || (data && data.error) || "تعذر") : "✔ تم مسح كلمة المرور — أبلغ العميل أن يسجل من «حساب جديد» بنفس رقمه");
+});
 function lpCustPaint() {
   const R = lpCustF(), wa = p => "https://wa.me/966" + String(p).replace(/^0/, "");
   $("lpCustN").textContent = lpCustRows.length ? lpCustRows.length + " عميل" : "";
-  $("lpCust").innerHTML = R.length ? table(["العميل", "الجوال", "الإيميل", "من", "التسجيل", "آخر دخول", "الدخول", "طلبات الفترة", "قيمتها"],
+  $("lpCust").innerHTML = R.length ? table(["العميل", "الجوال", "الإيميل", "من", "التسجيل", "آخر دخول", "الدخول", "طلبات الفترة", "قيمتها", "🔐 الحساب"],
     R.map(c => [esc(c.name || "—"), `<a href="${wa(c.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(c.phone)}</a>`, c.email ? `<a href="mailto:${esc(c.email)}" dir="ltr">${esc(c.email)}</a>` : "—", c.src === "landing" ? "🌐 الصفحة" : "🛒 الطلب",
-      String(c.created_at).slice(0, 10), String(c.last_seen).slice(0, 10), c.visits, c.o[0] || "—", c.o[1] ? fmt(c.o[1]) : "—"]), [6, 7, 8]) : `<div class="empty">${lpCustRows.length ? "لا توجد نتائج" : "لا يوجد عملاء مسجلون بعد"}</div>`;
+      String(c.created_at).slice(0, 10), String(c.last_seen).slice(0, 10), c.visits, c.o[0] || "—", c.o[1] ? fmt(c.o[1]) : "—",
+      c.acct_at ? `✔ <button class="btn sm ghost" data-rpw="${esc(c.phone)}" title="مسح كلمة المرور ليعيد العميل إنشاءها">🔑 مسح كلمة المرور</button>` : "—"]), [6, 7, 8]) : `<div class="empty">${lpCustRows.length ? "لا توجد نتائج" : "لا يوجد عملاء مسجلون بعد"}</div>`;
 }
 // الإعدادات: من برنامج الكاشير (admin.settings) — مجموعتا «الطلب أونلاين» و«التسويق»
 const LP_ZONES = ["OnlineFeeZ1", "OnlineFeeZ2", "OnlineFeeZ3", "OnlineFeeZ4", "OnlineFeeZ5"], LP_ZLAB = ["حتى 5 كم", "5 – 10 كم", "10 – 15 كم", "15 – 20 كم", "أكثر من 20 كم"];
@@ -2613,7 +2622,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "6.9";
+const LATEST_POS = "7.0";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
