@@ -424,6 +424,9 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
   .rep-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; padding: 8px 10px; background: var(--bg); border-radius: 12px; }
   th.srt { cursor: pointer; user-select: none; } th.srt:hover { color: var(--teal, #1E9BCB); }
   th.srt[data-dir="desc"]::after { content: " ▼"; font-size: .7em; } th.srt[data-dir="asc"]::after { content: " ▲"; font-size: .7em; }
+  tr.cf-row th { background: #eef3f9; padding: 4px; position: static; }
+  .cf-in { width: 100%; min-width: 64px; padding: 4px 6px; font-size: .8rem; border: 1px solid #c9d6e3; border-radius: 6px; background: #fff; font-family: inherit; }
+  #edPeriods, #auPeriods { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 </style>
 </head>
 <body>
@@ -481,6 +484,8 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
     <button data-g="sales" data-v="rep_sales">📑 تقارير</button>
     <button data-g="ops" data-v="track">⏱ التجهيز</button>
     <button data-g="ops" data-v="online">🌐 الطلب أونلاين <span class="badge hidden" id="olBadge"></span></button>
+    <button data-g="ops" data-v="edits">🕵 الطلبات المعدلة</button>
+    <button data-g="ops" data-v="audit">📜 سجل العمليات</button>
     <button data-g="ops" data-v="log">📨 سجل التعديلات <span class="badge hidden" id="pendingBadge"></span></button>
     <button data-g="menu" data-v="products">🍽 الأصناف والأسعار</button>
     <button data-g="menu" data-v="offers">🎁 العروض والكوبونات</button>
@@ -1336,33 +1341,16 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
       <h2>🛡 الإدارة</h2>
       <div class="toolbar" id="adTabs">
         <button class="chip on" data-a="alerts">🔔 التنبيهات</button>
-        <button class="chip" data-a="edits">🕵 الطلبات المعدلة</button>
         <button class="chip" data-a="perms">🔐 الصلاحيات</button>
         <button class="chip" data-a="users">👥 مستخدمو البرنامج</button>
         <button class="chip" data-a="web">🌐 مستخدمو الموقع</button>
         <button class="chip" data-a="settings">⚙ الإعدادات</button>
-        <button class="chip" data-a="audit">📜 سجل العمليات</button>
       </div>
       <div id="adBanner"></div>
       <div class="apane" id="a-alerts">
         <div class="kpis" id="alKpis"></div>
         <div id="alList" style="margin-top:12px"></div>
         <p class="note">نفس بطاقتي الشاشة الرئيسية في البرنامج: مبيعات اليوم مقارنة بأمس لنفس الوقت، والتنبيهات التي تحتاج انتباهك.</p>
-      </div>
-      <div class="apane hidden" id="a-edits">
-        <div class="toolbar">
-          <input type="date" class="fld" id="edFrom"> ← <input type="date" class="fld" id="edTo">
-          <select class="fld" id="edAction"><option value="">كل العمليات</option><option value="تعديل">✏ تعديل</option><option value="إضافة">➕ إضافة أصناف</option><option value="حذف">🗑 حذف طلب</option><option value="دفع">💳 تغيير طريقة الدفع</option></select>
-          <select class="fld" id="edUser"><option value="">كل المستخدمين</option></select>
-          <input type="search" id="edQ" placeholder="🔍 رقم الطلب، صنف، عميل">
-          <button class="btn sm" id="edRun">عرض</button>
-          <button class="btn sm ghost" id="edPrint">🖨 طباعة</button>
-          <button class="btn sm ghost" id="edCsv">📤 Excel</button>
-        </div>
-        <div class="kpis" id="edKpis"></div>
-        <div id="edUsers" style="margin-top:10px"></div>
-        <div class="scroll" style="max-height:none;margin-top:10px" id="tblEdits"></div>
-        <p class="note">اضغط على أي حركة لعرض الأصناف قبل التعديل وبعده بالتفصيل.</p>
       </div>
       <div class="apane hidden" id="a-perms">
         <div class="toolbar">
@@ -1390,15 +1378,48 @@ try { const z = parseFloat(localStorage.getItem("gs-fz")); if (z > 0) document.d
         <div id="setForm"></div>
         <div class="actions"><button class="btn green" id="setSave">💾 حفظ التغييرات</button><span class="tag" id="setDirty"></span></div>
       </div>
-      <div class="apane hidden" id="a-audit">
+    </div>
+  </main></section>
+
+  <!-- ================= 🕵 الطلبات المعدلة (مركز التقارير) ================= -->
+  <section class="view" id="v-edits">
+  <div class="bar" id="edPeriods"><button class="chip on" data-p="today">اليوم</button><button class="chip" data-p="yesterday">أمس</button><button class="chip" data-p="week">7 أيام</button><button class="chip" data-p="month">هذا الشهر</button><button class="chip" data-p="lastmonth">الشهر الماضي</button><button class="chip" data-p="year">هذه السنة</button><button class="chip" data-p="custom">فترة</button>
+    <span id="edCustom" class="hidden"><input type="date" class="fld" id="edFrom"> ← <input type="date" class="fld" id="edTo"></span>
+    <span style="flex:1"></span><span id="edBanner"></span>
+  </div>
+  <main>
+      <div class="card">
+        <h2>🕵 الطلبات المعدلة والمحذوفة</h2>
         <div class="toolbar">
-          <input type="date" class="fld" id="auFrom"> ← <input type="date" class="fld" id="auTo">
+          <select class="fld" id="edAction"><option value="">كل العمليات</option><option value="تعديل">✏ تعديل</option><option value="إضافة">➕ إضافة أصناف</option><option value="حذف">🗑 حذف طلب</option><option value="دفع">💳 تغيير طريقة الدفع</option></select>
+          <select class="fld" id="edUser"><option value="">كل المستخدمين</option></select>
+          <input type="search" id="edQ" placeholder="🔍 رقم الطلب، صنف، عميل">
+          <button class="btn sm" id="edRun">عرض</button>
+          <button class="btn sm ghost" id="edPrint">🖨 طباعة</button>
+          <button class="btn sm ghost" id="edCsv">📤 Excel</button>
+        </div>
+        <div class="kpis" id="edKpis"></div>
+        <div id="edUsers" style="margin-top:10px"></div>
+        <div class="scroll" style="max-height:none;margin-top:10px" id="tblEdits"></div>
+        <p class="note">اضغط على أي حركة لعرض الأصناف قبل التعديل وبعده بالتفصيل.</p>
+      </div>
+  </main></section>
+
+  <!-- ================= 📜 سجل العمليات (مركز التقارير) ================= -->
+  <section class="view" id="v-audit">
+  <div class="bar" id="auPeriods"><button class="chip on" data-p="today">اليوم</button><button class="chip" data-p="yesterday">أمس</button><button class="chip" data-p="week">7 أيام</button><button class="chip" data-p="month">هذا الشهر</button><button class="chip" data-p="lastmonth">الشهر الماضي</button><button class="chip" data-p="year">هذه السنة</button><button class="chip" data-p="custom">فترة</button>
+    <span id="auCustom" class="hidden"><input type="date" class="fld" id="auFrom"> ← <input type="date" class="fld" id="auTo"></span>
+  </div>
+  <main>
+      <div class="card">
+        <h2>📜 سجل العمليات</h2>
+        <div class="toolbar">
           <input type="search" id="auQ" placeholder="🔍 بحث (مستخدم، عملية...)">
           <button class="btn sm" id="auRun">عرض</button>
         </div>
-        <p class="note">كل العمليات الحساسة في البرنامج: الخصومات، الحذف، المرتجعات، فتح الدرج، تعديل الرواتب، والتعديلات من الموقع.</p>
+        <div id="auResult"></div>
+        <p class="note">كل العمليات الحساسة في البرنامج: الخصومات، الحذف، المرتجعات، فتح الدرج، تعديل الرواتب، والتعديلات من الموقع. استخدم القوائم في رأس كل عمود للتصفية.</p>
       </div>
-    </div>
   </main></section>
 
   <!-- ================= سجل التعديلات ================= -->
@@ -2622,7 +2643,7 @@ function renderSync(s) {
     if (!latest) el.classList.add("warn");
   }
 }
-const LATEST_POS = "7.0";
+const LATEST_POS = "7.1";
 
 function renderKpis(days, rets, exps) {
   const total = sum(days, "total"), orders = sum(days, "orders_count"), ret = sum(rets, "amount"), exp = sum(exps, "amount");
@@ -2867,6 +2888,8 @@ function showView(v) {
   if (v === "inv") loadInv();
   if (v === "social") loadSocial();
   if (v === "admin") loadAdmin();
+  if (v === "edits") { edPeriodInit(); loadEdits(); }
+  if (v === "audit") { auPeriodInit(); loadAudit(); }
   if (v === "track") loadTrack();
   if (v === "online") olInit();
   if (v === "screens") loadScreensView();
@@ -3648,12 +3671,13 @@ function mountReport(el, res, ctx = {}) {
   el.querySelector('[data-act="csv"]').onclick = () => exportCsv(cur);
   const T = res.tables || [], total = T.reduce((x, t) => x + t.rows.length, 0), body = el.querySelector(".rf-body");
   const bindRows = () => el.querySelectorAll("tr[data-k]").forEach(tr => tr.onclick = () => drill(cur.tables[tr.dataset.t].key_kind, tr.dataset.k, ctx));
-  const paint = () => { cur = (f.q || f.cat || (f.col && f.cond) || f.sort) ? repFilter(res, f) : res; body.innerHTML = repTablesHtml(cur, f.sort); bindSort(); bindRows();
+  const paint = () => { cur = (f.q || f.cat || (f.col && f.cond) || f.sort) ? repFilter(res, f) : res; body.innerHTML = repTablesHtml(cur, f.sort); bindSort(); bindRows(); if (ctx.colFilters) addColFilters(body, ctx.colFilters);
     const n = cur.tables.reduce((x, t) => x + t.rows.filter((r, i) => !(t.styles && t.styles[i])).length, 0), n0 = T.reduce((x, t) => x + t.rows.filter((r, i) => !(t.styles && t.styles[i])).length, 0);
     const c = el.querySelector('[data-rf="cnt"]'); if (c) c.textContent = n === n0 ? "" : `${n} من ${n0} سطر`; };
   const bindSort = () => body.querySelectorAll("th.srt").forEach(th => th.onclick = () => { const ti = +th.dataset.ti, ci = +th.dataset.ci;
     f.sort = f.sort && f.sort.ti === ti && f.sort.ci === ci ? (f.sort.dir === "desc" ? { ti, ci, dir: "asc" } : null) : { ti, ci, dir: "desc" }; paint(); });
   bindSort();
+  if (ctx.colFilters && body) addColFilters(body, ctx.colFilters);
   if (body && total >= 6) {
     const cats = [...new Set(T.flatMap(t => t.rows.filter((r, i) => t.styles && t.styles[i] === "H").map(r => rfCat(r[0]))))].filter(Boolean);
     const ncols = [...new Set(T.flatMap(t => t.cols.filter((c, i) => t.num[i] || t.rows.some(r => typeof r[i] === "number"))))];
@@ -5852,12 +5876,7 @@ async function loadAdmin() {
   }
   if (admPane === "alerts") loadAlerts();
   if (admPane === "web") loadWebUsers();
-  if (admPane === "edits") loadEdits();
   if (admPane === "perms") loadPerms();
-  if (admPane === "audit") {
-    if (!$("auFrom").value) { const d = businessToday(); $("auTo").value = iso(d); d.setDate(d.getDate() - 6); $("auFrom").value = iso(d); }
-    $("adBanner").innerHTML = "";
-  }
 }
 $("setSave").onclick = async () => {
   const keys = Object.keys(setDirty);
@@ -5890,9 +5909,9 @@ function edParams() {
   return p;
 }
 async function loadEdits() {
-  if (!$("edFrom").value) { const d = businessToday(); $("edTo").value = iso(d); d.setDate(d.getDate() - 6); $("edFrom").value = iso(d); }
+  edPeriodInit();
   $("tblEdits").innerHTML = '<div class="wait"><span class="spin"></span>جاري التحميل…</div>';
-  try { edData = await liveData("orders.edits", edParams(), "adBanner"); } catch (e) { errBox("tblEdits", e); return; }
+  try { edData = await liveData("orders.edits", edParams(), "edBanner"); } catch (e) { errBox("tblEdits", e); return; }
   const keep = $("edUser").value;
   $("edUser").innerHTML = '<option value="">كل المستخدمين</option>' + edData.users.map(u => `<option ${u === keep ? "selected" : ""}>${esc(u)}</option>`).join("");
   const s = edData.summary;
@@ -5912,6 +5931,65 @@ async function loadEdits() {
       <td class="wrap">${chgList(r.changes, 4)}</td></tr>`; }).join("") + "</table>"
     : '<div class="empty">لا توجد طلبات معدلة في هذه الفترة</div>';
   $("tblEdits").querySelectorAll("tr[data-h]").forEach(tr => tr.onclick = () => editDetail(edData.rows.find(x => x.id === Number(tr.dataset.h))));
+  addColFilters($("tblEdits"), edColF);
+}
+// ---- فترات سريعة (مثل دفتر المطعم) للطلبات المعدلة وسجل العمليات ----
+const edColF = {}, auColF = {};
+function periodBar(barId, customId, fromId, toId, def, onRun) {
+  const bar = $(barId);
+  if (bar.dataset.ok) return;
+  bar.dataset.ok = 1;
+  const set = p => { bar.dataset.p = p; bar.querySelectorAll(".chip[data-p]").forEach(x => x.classList.toggle("on", x.dataset.p === p));
+    $(customId).classList.toggle("hidden", p !== "custom"); if (p !== "custom") { const [f, t] = periodRange(p); $(fromId).value = f; $(toId).value = t; } };
+  bar.querySelectorAll(".chip[data-p]").forEach(b => b.onclick = () => { set(b.dataset.p); if (b.dataset.p !== "custom") onRun(); });
+  [fromId, toId].forEach(i => $(i).onchange = () => { if ($(fromId).value && $(toId).value) onRun(); });
+  set(def);
+}
+function edPeriodInit() { periodBar("edPeriods", "edCustom", "edFrom", "edTo", "today", () => { edOrder = 0; loadEdits(); }); }
+function auPeriodInit() { periodBar("auPeriods", "auCustom", "auFrom", "auTo", "today", () => loadAudit()); }
+let auSeq = 0;
+async function loadAudit() {
+  auPeriodInit();
+  const seq = ++auSeq, p = { from: $("auFrom").value, to: $("auTo").value, q: $("auQ").value.trim() };
+  $("auResult").innerHTML = '<div class="wait"><span class="spin"></span>سجل العمليات — يُجهَّز في برنامج الكاشير…</div>';
+  try {
+    const res = await getReport("admin.audit", p);
+    if (seq !== auSeq) return;
+    mountReport($("auResult"), res, { params: p, kind: "admin.audit", colFilters: auColF });
+  } catch (e) { if (seq === auSeq) errBox("auResult", e); }
+}
+// ---- فلاتر في رأس الأعمدة: قائمة بالقيم (أو بحث للأعمدة الكثيرة القيم) تحت عنوان كل عمود ----
+function addColFilters(box, st) {
+  if (!box) return;
+  box.querySelectorAll("table").forEach((tb, ti) => {
+    const rows = [...tb.rows];
+    if (rows.length < 3 || tb.querySelector("tr.cf-row")) return;
+    const head = rows[0], data = rows.slice(1).filter(r => r.cells.length === head.cells.length && !r.querySelector("th"));
+    if (data.length < 2) return;
+    const S = st[ti] = st[ti] || {}, fr = tb.insertRow(1), kinds = {};
+    fr.className = "cf-row";
+    const txt = (r, c) => r.cells[c] ? r.cells[c].textContent.replace(/\s+/g, " ").trim() : "";
+    for (let c = 0; c < head.cells.length; c++) {
+      const th = document.createElement("th"); th.className = head.cells[c].className.replace(/\bsrt\b/, ""); fr.appendChild(th);
+      const vals = [...new Set(data.map(r => txt(r, c)))].filter(Boolean);
+      if (vals.length < 2) continue;
+      let el;
+      if (vals.length <= 30) {
+        el = document.createElement("select"); kinds[c] = "eq";
+        el.innerHTML = '<option value="">الكل ▾</option>' + vals.sort((a, b) => a.localeCompare(b, "ar")).map(v => `<option>${esc(v)}</option>`).join("");
+      } else { el = document.createElement("input"); el.type = "search"; el.placeholder = "🔍"; kinds[c] = "has"; }
+      el.className = "cf-in"; el.value = S[c] || "";
+      el.onclick = e => e.stopPropagation();
+      el.addEventListener(kinds[c] === "eq" ? "change" : "input", () => { S[c] = el.value; apply(); });
+      th.appendChild(el);
+    }
+    const apply = () => {
+      let n = 0;
+      data.forEach(r => { const ok = Object.keys(S).every(c => !S[c] || (kinds[c] === "eq" ? txt(r, c) === S[c] : txt(r, c).includes(S[c]))); r.style.display = ok ? "" : "none"; if (ok) n++; });
+      fr.title = n + " سطر";
+    };
+    apply();
+  });
 }
 // تفاصيل التعديل سطراً سطراً (إضافة/حذف/زيادة/إنقاص/تغيير بيانات) بألوان واضحة
 function chgList(txt, max) {
@@ -5933,10 +6011,12 @@ function editDetail(r) {
   $("edAll").onclick = () => { $("dlg").close(); showOrderEdits(r.order_id, r.no); };
 }
 function showOrderEdits(orderId, no) {
-  showView("admin");
-  admPane = "edits"; paneSwitch("adTabs", "a", "a", "edits");
   edOrder = orderId; $("edQ").dataset.no = no || orderId;
-  loadEdits();
+  edPeriodInit();
+  // كل تعديلات الطلب: من بداية السنة حتى اليوم
+  $("edPeriods").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.p === "custom")); $("edCustom").classList.remove("hidden");
+  $("edFrom").value = yearStartIso(); $("edTo").value = iso(businessToday());
+  showView("edits");
 }
 $("edRun").onclick = () => { edOrder = 0; loadEdits(); };
 ["edAction", "edUser"].forEach(i => $(i).onchange = () => loadEdits());
@@ -8893,7 +8973,7 @@ const isOwner = () => me.role !== "staff";
 const canWeb = p => isOwner() || p === "*" || me.perms.includes(p);
 const canView = v => {
   if (isOwner()) return true;
-  if (["admin", "wa", "zid", "rep_wa", "rep_zid"].includes(v)) return false;
+  if (["admin", "wa", "zid", "rep_wa", "rep_zid", "edits", "audit"].includes(v)) return false;
   if (isV2()) { if (v === "log") return true; return (VIEW_REQ[v] || ["v." + v]).some(k => me.perms.includes(k)); }
   return (VIEW_PERMS[v] || []).some(canWeb);
 };
@@ -8982,7 +9062,8 @@ function webUserForm(u) {
   };
 }
 
-$("auRun").onclick = () => openReport("admin.audit", { from: $("auFrom").value, to: $("auTo").value, q: $("auQ").value.trim() }, {}, "سجل العمليات");
+$("auRun").onclick = () => loadAudit();
+$("auQ").addEventListener("keydown", e => { if (e.key === "Enter") loadAudit(); });
 
 start();
 </script>

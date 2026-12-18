@@ -273,6 +273,7 @@ function renderMenu() {
 function openProduct(id) {
   const p = prod(id);
   const sel = { size: p.sizes && p.sizes.length ? p.sizes[0].name : "", qty: 1, cooking: "", note: "" };
+  sel.qty = Math.max(1, minQ(p, p.weighted && !sel.size));
   const bg = document.createElement("div");
   bg.className = "sheet-bg";
   const kg = () => p.weighted && !sel.size;
@@ -289,7 +290,7 @@ function openProduct(id) {
         <div class="muted">${kg() ? "السعر للكيلو: " + money(p.price) + " ر.س" : ""}</div>
         ${p.sizes && p.sizes.length ? `<div class="lbl">الحجم</div><div class="opts">${p.sizes.map(s => `<button class="opt ${sel.size === s.name ? "on" : ""}" data-s="${esc(s.name)}">${esc(s.name)} <small>${money(s.price)}</small></button>`).join("")}</div>` : ""}
         ${kg() && menu.cooking.length ? `<div class="lbl">طريقة الطهي</div><div class="opts">${menu.cooking.map(c => `<button class="opt ${sel.cooking === c.name ? "on" : ""}" data-k="${esc(c.name)}">${esc(c.name)}${c.extra ? ` <small>+${money(c.extra)}/كيلو</small>` : ""}</button>`).join("")}</div>` : ""}
-        <div class="lbl">${kg() ? `الوزن (كيلو) <span class="muted">— أقل كمية ${minKg(p.name) === 1 ? "1 كيلو" : "نصف كيلو"}</span>` : "الكمية"}</div>
+        <div class="lbl">${kg() ? "الوزن (كيلو)" : "الكمية"}${minQ(p, kg()) !== 1 || kg() ? ` <span class="muted">— أقل كمية ${minTxt(minQ(p, kg()), kg())}</span>` : ""}</div>
         <div class="step"><button data-d="1">+</button><b>${kg() ? qfmt(sel.qty) + " كجم" : sel.qty}</b><button data-d="-1">−</button></div>
         <div class="lbl">ملاحظة <span class="muted">(اختياري)</span></div>
         <textarea data-n placeholder="مثال: بدون بصل، حار…">${esc(sel.note)}</textarea>
@@ -299,9 +300,9 @@ function openProduct(id) {
     bg.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { sel.size = b.dataset.s; sel.qty = 1; paint(); });
     bg.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { sel.cooking = sel.cooking === b.dataset.k ? "" : b.dataset.k; paint(); });
     bg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
-      const step = kg() ? 0.25 : 1, lo = kg() ? minKg(p.name) : 1;
+      const step = kg() ? 0.25 : 1, lo = minQ(p, kg());
       const nq = Math.round((sel.qty + step * Number(b.dataset.d)) * 100) / 100;
-      if (nq < lo) toast(`أقل كمية ${lo === 1 ? "1 كيلو" : "نصف كيلو"}`);
+      if (nq < lo - 1e-9) toast(`أقل كمية ${minTxt(lo, kg())}`);
       sel.qty = Math.max(lo, Math.min(kg() ? 20 : 50, nq));
       sel.note = bg.querySelector("[data-n]").value; paint();
     });
@@ -355,7 +356,15 @@ $("cartBtn").onclick = openCart;
 const PAYS = { tap: "💳 ادفع الآن إلكترونياً (مدى • Apple Pay • بطاقة)", cash: "💵 كاش عند الاستلام", card: "💳 شبكة عند الاستلام", transfer: "🏦 تحويل بنكي مسبق" };
 // الحد الأدنى لوزن الأسماك بالكيلو: 1 كجم، ونصف كيلو لهذه الأصناف
 const HALF_KG = /استا?كوزا|لوبستر|بلح\s*البحر|جمبري|روبيان|سبيط|حبار|سا?لمون|كنعد/;
-const minKg = name => HALF_KG.test(String(name || "")) ? 0.5 : 1;
+// الحد الأدنى: من قائمة البرنامج (cfg.minQty = {رقم الصنف: كمية}) ثم الافتراضي للموزون؛ النسخ القديمة بدون القائمة تعتمد الأسماء
+const minQ = (p, w) => {
+  const c = cfg || {}, m = Number((c.minQty || {})[p && p.id]);
+  if (m > 0) return w ? Math.max(0.25, m) : Math.max(1, Math.ceil(m));
+  if (!w) return 1;
+  if (c.minQty) return Number(c.minKgDef) > 0 ? Number(c.minKgDef) : 1;
+  return HALF_KG.test(String(p && p.name || "")) ? 0.5 : 1;
+};
+const minTxt = (v, w) => w ? (v === 1 ? "1 كيلو" : v === 0.5 ? "نصف كيلو" : v + " كيلو") : v + " حبة";
 const TAP_KEY = "ol-tap", tapUrl = () => String((cfg && cfg.tapUrl) || "").replace(/\/+$/, "");
 async function shrink(file) {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
@@ -497,9 +506,9 @@ function openCart() {
     bg.querySelector("[data-x]").onclick = () => { keep(); bg.remove(); renderMenu(); };
     bg.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
       keep();
-      const l = cart[Number(b.dataset.i)], step = l.unit ? 0.25 : 1, lo = l.unit ? minKg((prod(l.productId) || {}).name || l.name) : 1;
+      const l = cart[Number(b.dataset.i)], step = l.unit ? 0.25 : 1, lo = l.size ? 1 : minQ(prod(l.productId) || { name: l.name }, !!l.unit);
       const nq = Math.round((l.qty + step * Number(b.dataset.d)) * 100) / 100;
-      if (nq < lo - 1e-9) { toast(l.unit ? `أقل كمية ${lo === 1 ? "1 كيلو" : "نصف كيلو"} — للحذف اضغط 🗑` : "للحذف اضغط 🗑"); return; }
+      if (nq < lo - 1e-9) { toast(lo !== 1 || l.unit ? `أقل كمية ${minTxt(lo, !!l.unit)} — للحذف اضغط 🗑` : "للحذف اضغط 🗑"); return; }
       l.qty = nq;
       store.set(CART_KEY, cart); paint();
     });
@@ -836,7 +845,7 @@ function reorder(items) {
     if (l.size && !size) { miss.push(p.name + " (" + l.size + ")"); return; }
     const kgL = p.weighted && !size, ck = kgL && l.cooking && menu.cooking.find(c => c.name === l.cooking) ? l.cooking : "";
     const unit = size ? Number((p.sizes.find(s => s.name === size) || {}).price) : Number(p.price) + (ck ? Number((menu.cooking.find(c => c.name === ck) || {}).extra) || 0 : 0);
-    const qty = kgL ? Math.max(minKg(p.name), Number(l.qty) || 1) : Math.max(1, Math.round(Number(l.qty) || 1));
+    const qty = kgL ? Math.max(minQ(p, true), Number(l.qty) || 1) : Math.max(size ? 1 : minQ(p, false), Math.round(Number(l.qty) || 1));
     const same = cart.find(x => x.productId === p.id && x.size === size && x.cooking === ck && x.note === (l.note || ""));
     if (same && !kgL) same.qty += qty; else cart.push({ productId: p.id, name: p.name + (size ? ` (${size})` : ""), size, qty, cooking: ck, note: l.note || "", unit: kgL ? "كجم" : "", price: unit });
     n++;
